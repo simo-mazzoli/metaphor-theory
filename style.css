@@ -24,7 +24,7 @@ h1{margin:0 0 .5rem;font-size:clamp(2rem,5vw,3.4rem);line-height:1.05;letter-spa
 .scroller{overflow-x:auto;overflow-y:hidden;cursor:grab;scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding:0 clamp(1.25rem,5vw,4rem)}
 .scroller.drag{cursor:grabbing;user-select:none}
 .timeline{list-style:none;margin:0;padding:0;display:flex;width:max-content;min-width:100%}
-.item{--c:var(--c0);width:320px;flex:none;display:grid;grid-template-rows:1fr 56px 1fr;position:relative}
+.item{--c:var(--c0);width:340px;flex:none;display:grid;grid-template-rows:1fr 56px 1fr;position:relative}
 /* asse continuo */
 .item::before{content:"";grid-row:2;align-self:center;height:3px;background:var(--line);width:100%;grid-column:1}
 .item:first-child::before{background:linear-gradient(90deg,transparent 0,var(--line) 50%)}
@@ -49,3 +49,26 @@ h1{margin:0 0 .5rem;font-size:clamp(2rem,5vw,3.4rem);line-height:1.05;letter-spa
 footer{text-align:center;color:var(--muted);font-size:.8rem;padding:1.5rem}
 .hint{padding:0 clamp(1.25rem,5vw,4rem);color:var(--muted);font-size:.78rem;margin:.5rem 0 0}
 @media(max-width:600px){.item{width:280px}}
+
+/* titoli lunghi e fonte */
+.card .source{font-size:.72rem;color:var(--muted);font-style:italic;margin:0 0 .3rem}
+.card{width:calc(100% - 1.2rem)}
+.mine{background:var(--c0);color:#fff;border-radius:4px;padding:0 .35rem;font-size:.62rem;vertical-align:middle;margin-left:.3rem}
+.item.note .card{border-top-style:dashed;background:#fffdf5}
+.del{position:absolute;top:.4rem;right:.5rem;border:0;background:transparent;font-size:1.2rem;line-height:1;color:var(--muted);cursor:pointer}
+.del:hover{color:#d63031}
+
+/* form */
+.add{margin:.5rem clamp(1.25rem,5vw,4rem) 1rem;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.2rem 1rem}
+.add summary{cursor:pointer;font-weight:700;padding:.7rem 0;color:var(--c0)}
+.add form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.8rem 1rem;padding:.4rem 0 1rem}
+.add label{display:flex;flex-direction:column;gap:.25rem;font-size:.75rem;font-weight:700;color:var(--muted)}
+.add .wide,.add .actions{grid-column:1/-1}
+.add input,.add select,.add textarea{font:inherit;font-size:.9rem;font-weight:400;color:var(--ink);padding:.5rem .7rem;border:1px solid var(--line);border-radius:8px;background:#fff;outline:none}
+.add input:focus,.add select:focus,.add textarea:focus{border-color:var(--c0);box-shadow:0 0 0 3px rgba(108,92,231,.15)}
+.add .actions{display:flex;flex-wrap:wrap;gap:.8rem;align-items:center}
+.add button{font:inherit;font-size:.85rem;font-weight:700;border-radius:999px;padding:.55rem 1.1rem;cursor:pointer}
+.add .primary{background:var(--c0);color:#fff;border:0}
+.add .ghost{margin-left:auto;background:transparent;border:1px solid var(--line);color:var(--ink)}
+.add .ghost:disabled{opacity:.4;cursor:default}
+.add .muted{font-size:.75rem;color:var(--muted)}
