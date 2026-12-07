@@ -72,3 +72,10 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;padding:1.5rem}
 .add .ghost{margin-left:auto;background:transparent;border:1px solid var(--line);color:var(--ink)}
 .add .ghost:disabled{opacity:.4;cursor:default}
 .add .muted{font-size:.75rem;color:var(--muted)}
+
+/* filtri teoria/autore */
+.selects{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.selects select{font:inherit;font-size:.82rem;font-weight:600;padding:.45rem .8rem;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);max-width:16rem;cursor:pointer}
+.selects select:focus{outline:none;border-color:var(--c0)}
+.reset{font:inherit;font-size:.78rem;font-weight:700;background:transparent;border:0;color:var(--c0);cursor:pointer;text-decoration:underline}
+.card .theory{margin:.05rem 0 .3rem;font-size:.72rem;font-weight:800;color:var(--t);letter-spacing:.02em}

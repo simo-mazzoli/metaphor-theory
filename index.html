@@ -16,6 +16,11 @@
   <div class="controls">
     <input id="search" type="search" placeholder="Cerca autore o titolo…" aria-label="Cerca">
     <div id="filters" class="chips" role="group" aria-label="Filtra per area"></div>
+    <div class="selects">
+      <select id="theorySel" aria-label="Filtra per teoria"></select>
+      <select id="authorSel" aria-label="Filtra per autore"></select>
+      <button id="reset" type="button" class="reset" hidden>Azzera filtri</button>
+    </div>
     <div class="nav">
       <button id="prev" aria-label="Indietro">←</button>
       <button id="next" aria-label="Avanti">→</button>
@@ -36,6 +41,7 @@
         <select id="f-area"></select>
         <input id="f-newarea" hidden placeholder="Nome della nuova area">
       </label>
+      <label>Teoria (opz.) <input id="f-theory" list="theoryList" placeholder="es. Relevance Theory"><datalist id="theoryList"></datalist></label>
       <label>Link (opz.) <input id="f-link" type="url" placeholder="https://…"></label>
       <label class="wide" id="l-summary">Riassunto <textarea id="f-summary" rows="3"></textarea></label>
       <div class="wide actions">
