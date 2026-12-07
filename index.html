@@ -13,6 +13,17 @@
     <p class="lead">Una timeline dei lavori che hanno fatto la storia degli studi sulla metafora.</p>
   </header>
 
+  <nav class="tabs" role="tablist" aria-label="Vista">
+    <button id="tab-timeline" class="on" role="tab" aria-selected="true">Timeline</button>
+    <button id="tab-tree" role="tab" aria-selected="false">Albero teorico</button>
+  </nav>
+
+  <section id="treeView" class="treeview" aria-label="Albero teorico">
+    <p class="treeintro">Dal centro verso l'esterno: <b>correnti</b> → <b>studi</b> → <b>proposizioni</b>. Verde: sostiene · rosso: contesta · tratteggio: sfuma. Anello della proposizione: <span class="k-free">verde = nessun attacco registrato</span>, <span class="k-contested">rosso = contestata</span>.</p>
+    <div class="treewrap"><svg id="treeSvg" viewBox="0 0 1520 1520" role="img" aria-label="Albero teorico radiale"></svg></div>
+    <section id="treePanel" class="panel"></section>
+  </section>
+
   <div class="controls">
     <input id="search" type="search" placeholder="Cerca autore o titolo…" aria-label="Cerca">
     <div id="filters" class="chips" role="group" aria-label="Filtra per area"></div>
@@ -85,6 +96,8 @@
   <footer><p>Sito in costruzione · dati bibliografici verificati su Crossref dove è presente il link</p></footer>
 
   <script src="data.js"></script>
+  <script src="treedata.js"></script>
   <script src="script.js"></script>
+  <script src="tree.js"></script>
 </body>
 </html>

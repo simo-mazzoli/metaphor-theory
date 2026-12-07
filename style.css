@@ -129,3 +129,50 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;padding:1.5rem}
 .st-letto{background:#00a389}.st-in-lettura{background:#e08a00}.st-da-leggere{background:#6b7090}.st-nota{background:#6c5ce7}
 .datarow{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;padding:.3rem 0 .6rem}
 .add .ghost2{font-size:.85rem;padding:.55rem 1.1rem}
+
+/* schede di vista */
+.tabs{display:flex;gap:.4rem;padding:.5rem clamp(1.25rem,5vw,4rem) 0}
+.tabs button{font:inherit;font-weight:700;font-size:.9rem;border:0;border-bottom:3px solid transparent;background:transparent;color:var(--muted);padding:.6rem 1rem;cursor:pointer}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--c0)}
+.tabs button:hover{color:var(--ink)}
+.treeview{display:none}
+body.view-tree .treeview{display:block}
+body.view-tree .controls,body.view-tree #addPanel,body.view-tree #dataPanel,body.view-tree .minimap-wrap,
+body.view-tree #scroller,body.view-tree #panel,body.view-tree .hint,body.view-tree #empty{display:none!important}
+
+/* albero teorico */
+.treeintro{margin:.8rem clamp(1.25rem,5vw,4rem) 0;font-size:.82rem;color:var(--muted);max-width:60rem}
+.k-free{color:#00a389;font-weight:700}.k-contested{color:#e0314b;font-weight:700}
+.treewrap{overflow:auto;padding:0 clamp(.5rem,3vw,3rem)}
+#treeSvg{display:block;width:100%;min-width:1050px;max-width:1400px;height:auto;margin:0 auto;font-family:inherit}
+.t-hub{fill:#fff;font-weight:800;font-size:15px}
+.t-cur{cursor:pointer}
+.t-cur path{transition:opacity .15s,filter .15s}
+.t-cur text{fill:#fff;font-weight:700;font-size:12.5px;pointer-events:none}
+.t-work{cursor:pointer}
+.t-work circle:first-of-type{stroke:#fff;stroke-width:2;transition:r .15s}
+.t-work.none{opacity:.5}
+.t-wlabel{font-size:11px;fill:var(--ink);font-weight:600;opacity:0;pointer-events:none}
+.t-prop{cursor:pointer}
+.t-leaf{fill:#fff;stroke-width:3.5}
+.t-prop.free .t-leaf{stroke:#00a389}.t-prop.contested .t-leaf{stroke:#e0314b}
+.t-plabel{font-size:12.5px;font-weight:600;fill:var(--ink)}
+.t-cnt{font-size:11px;font-weight:800}
+.t-edge{opacity:.16;transition:opacity .15s}
+.t-branch{transition:opacity .15s}
+.focus .t-edge{opacity:.03}
+.focus .t-edge.on{opacity:.95;stroke-width:2.4}
+.focus .t-branch{opacity:.12}.focus .t-branch.on{opacity:.9}
+.focus .t-work{opacity:.15}.focus .t-work.on{opacity:1}
+.focus .t-work.on circle:first-of-type{r:9}
+.focus .t-work.on .t-wlabel{opacity:1}
+.focus .t-prop{opacity:.2}.focus .t-prop.on{opacity:1}
+.focus .t-cur path{opacity:.25}.focus .t-cur.on path{opacity:1}
+.t-prop:hover .t-leaf{fill:#f3f4fa}
+.claim{margin:.6rem 0 0;font-size:1rem;font-weight:600;line-height:1.4}
+.tlist{display:flex;flex-direction:column;gap:.3rem}
+.tl{text-align:left;font:inherit;font-size:.82rem;background:transparent;border:0;border-left:4px solid var(--rc,var(--line));padding:.3rem .7rem;cursor:pointer;border-radius:0 8px 8px 0}
+.tl:hover{background:#f3f4fa}
+.tl b{color:var(--rc,var(--ink))}
+.tl span{color:var(--muted)}
+#treePanel{margin-top:1rem}
