@@ -52,13 +52,19 @@
     </form>
   </details>
 
-  <div id="scroller" class="scroller" tabindex="0" aria-label="Timeline scorrevole">
-    <ol id="timeline" class="timeline"></ol>
+  <div class="minimap-wrap">
+    <div id="minimap" class="minimap" aria-label="Minimappa temporale proporzionale"></div>
+    <p class="minimap-note">Minimappa in scala temporale (compressa prima del 1900) · clicca o trascina per saltare</p>
   </div>
-  <p class="hint">Trascina, usa le frecce o la rotella per scorrere.</p>
+
+  <div id="scroller" class="scroller" tabindex="0" aria-label="Timeline scorrevole">
+    <ol id="timeline" class="timeline"><svg id="links" class="links" aria-hidden="true"></svg></ol>
+  </div>
+  <section id="panel" class="panel" hidden aria-live="polite"></section>
+  <p class="hint">Trascina, usa le frecce o la rotella per scorrere · clicca una card per vedere i collegamenti con le altre opere.</p>
   <p id="empty" class="empty" hidden>Nessun lavoro corrisponde alla ricerca.</p>
 
-  <footer><p>Sito in costruzione · contenuti segnaposto</p></footer>
+  <footer><p>Sito in costruzione · dati bibliografici verificati su Crossref dove è presente il link</p></footer>
 
   <script src="data.js"></script>
   <script src="script.js"></script>

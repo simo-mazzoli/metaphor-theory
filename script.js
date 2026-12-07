@@ -1,33 +1,47 @@
 const STORE = "metaphor-theory-local-v1";
-const base = window.WORKS.map(w => ({ type: "paper", ...w }));
+const base = window.WORKS.map((w, i) => ({ type: "paper", id: w.id || "w" + i, ...w }));
 let local = [];
 try { local = JSON.parse(localStorage.getItem(STORE) || "[]"); } catch (e) { local = []; }
 
-const tl = document.getElementById("timeline");
-const filters = document.getElementById("filters");
-const search = document.getElementById("search");
-const empty = document.getElementById("empty");
-const scroller = document.getElementById("scroller");
-const form = document.getElementById("addForm");
-const areaSel = document.getElementById("f-area");
-let active = null, activeTheory = "", activeAuthor = "";
-const theorySel = document.getElementById("theorySel");
-const authorSel = document.getElementById("authorSel");
-const resetBtn = document.getElementById("reset");
+const $ = id => document.getElementById(id);
+const tl = $("timeline"), filters = $("filters"), search = $("search"), empty = $("empty");
+const scroller = $("scroller"), form = $("addForm"), areaSel = $("f-area");
+const theorySel = $("theorySel"), authorSel = $("authorSel"), resetBtn = $("reset");
+const linksSvg = $("links"), panel = $("panel"), mini = $("minimap");
+let active = null, activeTheory = "", activeAuthor = "", selected = null;
 
-// elenco dei singoli autori di una voce ("A & B", "A, B & C", "A et al.", "(a cura di)")
+const REL = {
+  sviluppa: { c: "#6c5ce7", fwd: "sviluppa", back: "sviluppato da" },
+  critica: { c: "#e0314b", fwd: "critica", back: "criticato da" },
+  applica: { c: "#00a389", fwd: "applica / verifica", back: "applicato da" },
+  dialoga: { c: "#e08a00", fwd: "dialoga con", back: "in dialogo con" }
+};
+
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
+const all = () => [...base, ...local].sort((a, b) => a.year - b.year);
+const byId = id => all().find(w => w.id === id);
+const tagList = () => [...new Set(all().flatMap(w => w.tags))].sort();
+const color = t => `var(--c${tagList().indexOf(t) % 7})`;
+const save = () => localStorage.setItem(STORE, JSON.stringify(local));
+const short = w => `${authorNames(w)[0]?.split(" ").pop() || "Nota"}${authorNames(w).length > 1 ? " et al." : ""} ${w.year}`;
+
 const authorNames = w => w.type === "nota" || !w.author ? [] :
   w.author.replace(/\(a cura di\)/g, "").replace(/\s+et al\.?/g, "")
     .split(/\s*(?:,|&)\s*/).map(x => x.trim()).filter(Boolean);
 const surname = n => n.replace(/\s+Jr\.?$/, "").split(/\s+/).pop();
 
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
-const all = () => [...base, ...local].sort((a, b) => a.year - b.year);
-const tagList = () => [...new Set(all().flatMap(w => w.tags))].sort();
-const color = t => `var(--c${tagList().indexOf(t) % 7})`;
-const save = () => localStorage.setItem(STORE, JSON.stringify(local));
+// relazioni: uscenti (w.rel) ed entranti (altre voci che puntano a w)
+function relations(id) {
+  const out = [], inc = [];
+  const items = all();
+  const me = items.find(w => w.id === id);
+  (me?.rel || []).forEach(([to, type]) => { const t = items.find(w => w.id === to); if (t) out.push({ w: t, type }); });
+  items.forEach(w => (w.rel || []).forEach(([to, type]) => { if (to === id) inc.push({ w, type }); }));
+  return { out, inc };
+}
 
+// ---------- filtri ----------
 function renderFilters() {
   const tags = tagList();
   if (active && !tags.includes(active)) active = null;
@@ -41,9 +55,8 @@ function renderFilters() {
 }
 
 function renderSelects() {
-  const items = all();
   const th = {}, au = {};
-  items.forEach(w => {
+  all().forEach(w => {
     if (w.theory) th[w.theory] = (th[w.theory] || 0) + 1;
     authorNames(w).forEach(n => au[n] = (au[n] || 0) + 1);
   });
@@ -57,23 +70,30 @@ function renderSelects() {
     aus.map(n => `<option value="${esc(n)}">${esc(n)} (${au[n]})</option>`).join("");
   theorySel.value = activeTheory;
   authorSel.value = activeAuthor;
-  document.getElementById("theoryList").innerHTML = ths.map(t => `<option value="${esc(t)}">`).join("");
+  $("theoryList").innerHTML = ths.map(t => `<option value="${esc(t)}">`).join("");
 }
 
+const matches = (w, q) =>
+  (!active || w.tags.includes(active)) &&
+  (!activeTheory || w.theory === activeTheory) &&
+  (!activeAuthor || authorNames(w).includes(activeAuthor)) &&
+  (!q || (w.author + " " + w.title + " " + (w.summary || "")).toLowerCase().includes(q));
+
+// ---------- timeline ----------
 function render(keepScroll) {
   const q = search.value.trim().toLowerCase();
   const left = scroller.scrollLeft;
-  const list = all().filter(w =>
-    (!active || w.tags.includes(active)) &&
-    (!activeTheory || w.theory === activeTheory) &&
-    (!activeAuthor || authorNames(w).includes(activeAuthor)) &&
-    (!q || (w.author + " " + w.title + " " + (w.summary || "")).toLowerCase().includes(q)));
-  tl.innerHTML = list.map(w => {
+  const list = all().filter(w => matches(w, q));
+  if (selected && !list.some(w => w.id === selected)) selected = null;
+  tl.querySelectorAll(".item").forEach(n => n.remove());
+  tl.insertAdjacentHTML("beforeend", list.map(w => {
     const url = safeUrl(w.link);
     const isNote = w.type === "nota";
+    const r = relations(w.id);
+    const nrel = r.out.length + r.inc.length;
     return `
-    <li class="item${isNote ? " note" : ""}" style="--c:${color(w.tags[0])}">
-      <article class="card">
+    <li class="item${isNote ? " note" : ""}" data-id="${esc(w.id)}" style="--c:${color(w.tags[0])}">
+      <article class="card" tabindex="0">
         ${w.local ? `<button class="del" data-id="${esc(w.id)}" title="Elimina" aria-label="Elimina">×</button>` : ""}
         <p class="author">${isNote ? "Nota" : esc(w.author)}${w.local ? ' <span class="mine">tuo</span>' : ""}</p>
         ${w.theory ? `<p class="theory" style="--t:${color(w.tags[0])}">◆ ${esc(w.theory)}</p>` : ""}
@@ -81,22 +101,179 @@ function render(keepScroll) {
         ${isNote && w.author ? `<p class="source">${esc(w.author)}</p>` : ""}
         ${w.source ? `<p class="source">${esc(w.source)}</p>` : ""}
         <p>${esc(w.summary)}</p>
-        <p class="tags">${w.tags.map(t => `<span style="--t:${color(t)}">${esc(t)}</span>`).join("")}</p>
+        <p class="tags">${w.tags.map(t => `<span style="--t:${color(t)}">${esc(t)}</span>`).join("")}${nrel ? `<span class="nrel" style="--t:var(--ink)" title="Collegamenti con altre opere">⇄ ${nrel}</span>` : ""}</p>
       </article>
       <div class="dot"><span class="year">${esc(w.label || w.year)}</span></div>
     </li>`;
-  }).join("");
+  }).join(""));
   empty.hidden = list.length > 0;
   resetBtn.hidden = !(active || activeTheory || activeAuthor || q);
   scroller.scrollLeft = keepScroll ? left : 0;
+  renderMini(list);
+  applySelection();
 }
 
+// ---------- selezione e frecce ----------
+function select(id, scrollTo) {
+  selected = selected === id && !scrollTo ? null : id;
+  applySelection();
+  if (selected && scrollTo) centerOn(selected);
+}
+function centerOn(id) {
+  const el = tl.querySelector(`.item[data-id="${CSS.escape(id)}"]`);
+  if (el) scroller.scrollTo({ left: el.offsetLeft - (scroller.clientWidth - el.offsetWidth) / 2, behavior: "smooth" });
+}
+
+function applySelection() {
+  const items = [...tl.querySelectorAll(".item")];
+  items.forEach(i => i.classList.remove("sel", "rel"));
+  linksSvg.innerHTML = "";
+  tl.classList.toggle("focus", !!selected);
+  if (!selected) { panel.hidden = true; return; }
+  const r = relations(selected);
+  const visible = new Set(items.map(i => i.dataset.id));
+  items.find(i => i.dataset.id === selected)?.classList.add("sel");
+  [...r.out, ...r.inc].forEach(x => tl.querySelector(`.item[data-id="${CSS.escape(x.w.id)}"]`)?.classList.add("rel"));
+  renderPanel(r, visible);
+  requestAnimationFrame(() => drawLinks(r));
+}
+
+function renderPanel(r, visible) {
+  const me = byId(selected);
+  const row = (x, label) => `<button class="pl" data-go="${esc(x.w.id)}" style="--rc:${REL[x.type]?.c || "#999"}">
+      <b>${label}</b> ${esc(short(x.w))} <span>${esc(x.w.title.length > 60 ? x.w.title.slice(0, 58) + "…" : x.w.title)}</span>${visible.has(x.w.id) ? "" : " <i>(filtrata)</i>"}</button>`;
+  const lines = [
+    ...r.out.map(x => row(x, "→ " + REL[x.type].fwd)),
+    ...r.inc.map(x => row(x, "← " + REL[x.type].back))
+  ];
+  panel.hidden = false;
+  panel.innerHTML = `
+    <div class="ph"><strong>${esc(short(me))}</strong> · ${esc(me.title)}
+      <button class="pc" aria-label="Chiudi">×</button></div>
+    ${lines.length ? `<div class="plist">${lines.join("")}</div>` :
+      `<p class="muted">Nessun collegamento registrato per questa voce.</p>`}
+    <p class="legend">${Object.values(REL).map(x => `<span><i style="background:${x.c}"></i>${x.fwd}</span>`).join("")}</p>`;
+}
+
+function drawLinks(r) {
+  const tr = tl.getBoundingClientRect();
+  linksSvg.setAttribute("width", tl.scrollWidth);
+  linksSvg.setAttribute("height", tl.offsetHeight);
+  const pt = id => {
+    const it = tl.querySelector(`.item[data-id="${CSS.escape(id)}"]`);
+    if (!it) return null;
+    const card = it.querySelector(".card").getBoundingClientRect();
+    const dot = it.querySelector(".year").getBoundingClientRect();
+    const above = card.bottom <= dot.top;
+    return { x: card.left + card.width / 2 - tr.left, y: (above ? card.bottom : card.top) - tr.top,
+      axis: dot.top + dot.height / 2 - tr.top };
+  };
+  const a0 = pt(selected);
+  if (!a0) return;
+  const edges = [...r.out.map(x => ({ from: selected, to: x.w.id, type: x.type })),
+    ...r.inc.map(x => ({ from: x.w.id, to: selected, type: x.type }))];
+  let defs = "", paths = "";
+  Object.entries(REL).forEach(([k, v]) => {
+    defs += `<marker id="ah-${k}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${v.c}"/></marker>`;
+  });
+  edges.forEach((e, i) => {
+    const a = pt(e.from), b = pt(e.to);
+    if (!a || !b) return;
+    const lane = a.axis + (((i % 5) - 2) * 4);
+    paths += `<path d="M${a.x} ${a.y} L${a.x} ${lane} L${b.x} ${lane} L${b.x} ${b.y}" fill="none" stroke="${REL[e.type].c}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#ah-${e.type})" opacity=".9"/>`;
+  });
+  linksSvg.innerHTML = `<defs>${defs}</defs>${paths}`;
+}
+
+tl.addEventListener("click", e => {
+  const d = e.target.closest(".del");
+  if (d) {
+    if (!confirm("Eliminare questa voce?")) return;
+    local = local.filter(x => x.id !== d.dataset.id);
+    if (selected === d.dataset.id) selected = null;
+    save(); renderFilters(); render(true); updateCount();
+    return;
+  }
+  if (e.target.closest("a")) return;
+  const it = e.target.closest(".item");
+  if (it && !scrollerMoved) select(it.dataset.id);
+});
+tl.addEventListener("keydown", e => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("card")) {
+    e.preventDefault(); select(e.target.closest(".item").dataset.id);
+  }
+});
+panel.addEventListener("click", e => {
+  if (e.target.closest(".pc")) { selected = null; applySelection(); return; }
+  const g = e.target.closest("[data-go]");
+  if (!g) return;
+  const id = g.dataset.go;
+  if (!tl.querySelector(`.item[data-id="${CSS.escape(id)}"]`)) { // voce nascosta dai filtri
+    active = null; activeTheory = ""; activeAuthor = ""; search.value = "";
+    renderFilters(); render(true);
+  }
+  selected = id; applySelection(); centerOn(id);
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && selected) { selected = null; applySelection(); } });
+window.addEventListener("resize", () => { if (selected) applySelection(); updateViewport(); });
+
+// ---------- minimappa proporzionale ----------
+// scala non lineare: antichità e prima modernità compresse, 1900–oggi in scala lineare
+const Y0 = -400, Y1 = new Date().getFullYear() + 1;
+const pos = y => {
+  if (y < 1700) return 0.12 * (y - Y0) / (1700 - Y0);
+  if (y < 1900) return 0.12 + 0.10 * (y - 1700) / 200;
+  return 0.22 + 0.78 * (y - 1900) / (Y1 - 1900);
+};
+const unpos = p => {
+  if (p < 0.12) return Y0 + (p / 0.12) * (1700 - Y0);
+  if (p < 0.22) return 1700 + ((p - 0.12) / 0.10) * 200;
+  return 1900 + ((p - 0.22) / 0.78) * (Y1 - 1900);
+};
+function renderMini(list) {
+  const shown = new Set(list.map(w => w.id));
+  const ticks = [[-335, "IV a.C."], [1725, "1725"], [1900, "1900"], [1950, "1950"], [2000, "2000"]];
+  mini.innerHTML = `<div class="mrail"></div>` +
+    ticks.map(([y, t]) => `<span class="mtick" style="left:${pos(y) * 100}%">${t}</span>`).join("") +
+    all().map(w => `<i class="md${shown.has(w.id) ? "" : " off"}" data-id="${esc(w.id)}" data-year="${w.year}" title="${esc(short(w))}" style="left:${pos(w.year) * 100}%;background:${color(w.tags[0])}"></i>`).join("") +
+    `<div class="mview" id="mview"></div>`;
+  updateViewport();
+}
+function updateViewport() {
+  const v = $("mview");
+  if (!v) return;
+  const sr = scroller.getBoundingClientRect();
+  const vis = [...tl.querySelectorAll(".item")].filter(i => {
+    const r = i.getBoundingClientRect();
+    return r.right > sr.left + 20 && r.left < sr.right - 20;
+  }).map(i => +byId(i.dataset.id).year);
+  if (!vis.length) { v.style.display = "none"; return; }
+  v.style.display = "";
+  const a = pos(Math.min(...vis)), b = pos(Math.max(...vis));
+  v.style.left = `calc(${a * 100}% - 8px)`;
+  v.style.width = `calc(${(b - a) * 100}% + 16px)`;
+}
+function jumpMini(clientX) {
+  const r = mini.getBoundingClientRect();
+  const y = unpos(Math.min(1, Math.max(0, (clientX - r.left) / r.width)));
+  const items = [...tl.querySelectorAll(".item")];
+  if (!items.length) return;
+  let best = items[0], d = Infinity;
+  items.forEach(i => { const dd = Math.abs(byId(i.dataset.id).year - y); if (dd < d) { d = dd; best = i; } });
+  scroller.scrollTo({ left: best.offsetLeft - 40, behavior: "auto" });
+}
+let miniDown = false;
+mini.addEventListener("pointerdown", e => { miniDown = true; mini.setPointerCapture(e.pointerId); jumpMini(e.clientX); });
+mini.addEventListener("pointermove", e => { if (miniDown) jumpMini(e.clientX); });
+mini.addEventListener("pointerup", () => { miniDown = false; });
+scroller.addEventListener("scroll", updateViewport, { passive: true });
+
+// ---------- controlli ----------
 filters.addEventListener("click", e => {
   const b = e.target.closest("button");
   if (!b) return;
   active = b.dataset.tag || null;
-  renderFilters();
-  render();
+  renderFilters(); render();
 });
 search.addEventListener("input", () => render());
 theorySel.addEventListener("change", () => { activeTheory = theorySel.value; render(); });
@@ -106,27 +283,19 @@ resetBtn.addEventListener("click", () => {
   renderFilters(); render();
 });
 
-tl.addEventListener("click", e => {
-  const d = e.target.closest(".del");
-  if (!d || !confirm("Eliminare questa voce?")) return;
-  local = local.filter(x => x.id !== d.dataset.id);
-  save(); renderFilters(); render(true); updateCount();
-});
-
-// ---- form ----
-const newArea = document.getElementById("f-newarea");
+// ---------- form ----------
+const newArea = $("f-newarea");
 areaSel.addEventListener("change", () => { newArea.hidden = areaSel.value !== "__new"; });
-const typeSel = document.getElementById("f-type");
+const typeSel = $("f-type");
 typeSel.addEventListener("change", () => {
   const note = typeSel.value === "nota";
-  document.getElementById("l-author").firstChild.textContent = note ? "Riferimento (opz.) " : "Autore ";
-  document.getElementById("f-author").required = !note;
-  document.getElementById("l-summary").firstChild.textContent = note ? "Testo della nota " : "Riassunto ";
+  $("l-author").firstChild.textContent = note ? "Riferimento (opz.) " : "Autore ";
+  $("f-author").required = !note;
+  $("l-summary").firstChild.textContent = note ? "Testo della nota " : "Riassunto ";
 });
-
 form.addEventListener("submit", e => {
   e.preventDefault();
-  const v = id => document.getElementById(id).value.trim();
+  const v = id => $(id).value.trim();
   const year = parseInt(v("f-year"), 10);
   if (Number.isNaN(year)) return;
   let area = areaSel.value === "__new" ? v("f-newarea") : areaSel.value;
@@ -141,27 +310,28 @@ form.addEventListener("submit", e => {
   save();
   form.reset(); newArea.hidden = true;
   renderFilters(); render(true); updateCount();
-  document.getElementById("addPanel").open = false;
+  $("addPanel").open = false;
 });
 
-// ---- esporta ----
-const exportBtn = document.getElementById("export");
+// ---------- esporta ----------
+const exportBtn = $("export");
 function updateCount() {
-  document.getElementById("count").textContent = local.length ? `${local.length} voci tue` : "nessuna voce tua";
+  $("count").textContent = local.length ? `${local.length} voci tue` : "nessuna voce tua";
   exportBtn.disabled = !local.length;
 }
 exportBtn.addEventListener("click", async () => {
-  const js = local.map(({ id, local: _l, ...w }) => "  " + JSON.stringify(w) + ",").join("\n");
+  const js = local.map(({ local: _l, ...w }) => "  " + JSON.stringify(w) + ",").join("\n");
   try { await navigator.clipboard.writeText(js); exportBtn.textContent = "Copiato!"; }
   catch { prompt("Copia queste righe in data.js:", js); }
   setTimeout(() => exportBtn.textContent = "Copia per data.js", 1800);
 });
 
-// ---- navigazione ----
+// ---------- navigazione ----------
 const step = () => Math.min(640, scroller.clientWidth * 0.8);
-document.getElementById("prev").onclick = () => scroller.scrollBy({ left: -step(), behavior: "smooth" });
-document.getElementById("next").onclick = () => scroller.scrollBy({ left: step(), behavior: "smooth" });
+$("prev").onclick = () => scroller.scrollBy({ left: -step(), behavior: "smooth" });
+$("next").onclick = () => scroller.scrollBy({ left: step(), behavior: "smooth" });
 scroller.addEventListener("keydown", e => {
+  if (e.target !== scroller) return;
   if (e.key === "ArrowRight") scroller.scrollBy({ left: 200, behavior: "smooth" });
   if (e.key === "ArrowLeft") scroller.scrollBy({ left: -200, behavior: "smooth" });
 });
@@ -173,17 +343,20 @@ scroller.addEventListener("wheel", e => {
   }
 }, { passive: false });
 
-let down = false, startX = 0, startL = 0;
+let down = false, startX = 0, startL = 0, scrollerMoved = false;
 scroller.addEventListener("pointerdown", e => {
   if (e.pointerType !== "mouse" || e.target.closest("a,button")) return;
-  down = true; startX = e.clientX; startL = scroller.scrollLeft;
+  down = true; scrollerMoved = false; startX = e.clientX; startL = scroller.scrollLeft;
 });
 window.addEventListener("pointermove", e => {
   if (!down) return;
-  scroller.classList.add("drag");
-  scroller.scrollLeft = startL - (e.clientX - startX);
+  if (Math.abs(e.clientX - startX) > 4) scrollerMoved = true;
+  if (scrollerMoved) { scroller.classList.add("drag"); scroller.scrollLeft = startL - (e.clientX - startX); }
 });
-window.addEventListener("pointerup", () => { down = false; scroller.classList.remove("drag"); });
+window.addEventListener("pointerup", () => {
+  down = false; scroller.classList.remove("drag");
+  setTimeout(() => { scrollerMoved = false; }, 0);
+});
 
 renderFilters();
 render();
