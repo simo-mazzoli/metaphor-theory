@@ -91,7 +91,7 @@ async function copyText(text, btn) {
 const short = w => {
   const n = authorNames(w).map(x => x.replace(/\s+Jr\.?$/, "").split(" ").pop());
   const who = !n.length ? "Nota" : n.length === 1 ? (/et al\.?/.test(w.author) ? n[0] + " et al." : n[0]) : n.length === 2 ? n.join(" & ") : n[0] + " et al.";
-  return `${who} ${w.year}`;
+  return `${who} ${w.year < 0 ? -w.year + " a.C." : w.year}`;
 };
 
 const authorNames = w => w.type === "nota" || !w.author ? [] :

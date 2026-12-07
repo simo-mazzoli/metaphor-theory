@@ -19,8 +19,18 @@
   </nav>
 
   <section id="treeView" class="treeview" aria-label="Albero teorico">
-    <p class="treeintro">Dal centro verso l'esterno: <b>correnti</b> → <b>studi</b> → <b>proposizioni</b>. Verde: sostiene · rosso: contesta · tratteggio: sfuma. Anello della proposizione: <span class="k-free">verde = nessun attacco registrato</span>, <span class="k-contested">rosso = contestata</span>.</p>
-    <div class="treewrap"><svg id="treeSvg" viewBox="0 0 1520 1520" role="img" aria-label="Albero teorico radiale"></svg></div>
+    <p class="treeintro">Tre livelli, da sinistra a destra: <b>correnti</b> → <b>studi</b> → <b>proposizioni</b>. Clicca un elemento per vedere solo ciò che gli è collegato: <span class="k-sup">sostiene</span> · <span class="k-att">contesta</span> · <span class="k-qual">sfuma / discute</span>. Il cerchio di una proposizione è <span class="k-sup">verde</span> se nessuno studio registrato la contesta, <span class="k-att">rosso</span> se è contestata.</p>
+    <div class="ttools">
+      <input id="tsearch" type="search" placeholder="Cerca in studi e proposizioni…" aria-label="Cerca nell'albero">
+      <label class="tall"><input id="tall" type="checkbox"> Mostra anche gli elementi non collegati</label>
+      <button id="treset" type="button" class="reset" hidden>Azzera selezione</button>
+    </div>
+    <div class="tcols" id="tcols">
+      <svg id="tlines" class="tlines" aria-hidden="true"></svg>
+      <div class="tcol" id="colC"><h3>Correnti</h3><div id="listC" class="listc"></div></div>
+      <div class="tcol" id="colW"><h3>Studi</h3><div id="listW"></div></div>
+      <div class="tcol" id="colP"><h3>Proposizioni</h3><div id="listP"></div></div>
+    </div>
     <section id="treePanel" class="panel"></section>
   </section>
 
