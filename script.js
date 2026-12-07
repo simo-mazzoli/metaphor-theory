@@ -88,7 +88,11 @@ async function copyText(text, btn) {
   setTimeout(() => { btn.textContent = old; }, 1500);
 }
 
-const short = w => `${authorNames(w)[0]?.split(" ").pop() || "Nota"}${authorNames(w).length > 1 ? " et al." : ""} ${w.year}`;
+const short = w => {
+  const n = authorNames(w).map(x => x.replace(/\s+Jr\.?$/, "").split(" ").pop());
+  const who = !n.length ? "Nota" : n.length === 1 ? (/et al\.?/.test(w.author) ? n[0] + " et al." : n[0]) : n.length === 2 ? n.join(" & ") : n[0] + " et al.";
+  return `${who} ${w.year}`;
+};
 
 const authorNames = w => w.type === "nota" || !w.author ? [] :
   w.author.replace(/\(a cura di\)/g, "").replace(/\s+et al\.?/g, "")
