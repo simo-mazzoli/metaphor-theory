@@ -13,14 +13,20 @@
     <p class="lead">Una timeline dei lavori che hanno fatto la storia degli studi sulla metafora.</p>
   </header>
 
-  <main>
-    <div class="controls">
-      <input id="search" type="search" placeholder="Cerca autore o titolo…" aria-label="Cerca">
-      <div id="filters" class="chips" role="group" aria-label="Filtra per area"></div>
+  <div class="controls">
+    <input id="search" type="search" placeholder="Cerca autore o titolo…" aria-label="Cerca">
+    <div id="filters" class="chips" role="group" aria-label="Filtra per area"></div>
+    <div class="nav">
+      <button id="prev" aria-label="Indietro">←</button>
+      <button id="next" aria-label="Avanti">→</button>
     </div>
+  </div>
+
+  <div id="scroller" class="scroller" tabindex="0" aria-label="Timeline scorrevole">
     <ol id="timeline" class="timeline"></ol>
-    <p id="empty" class="empty" hidden>Nessun lavoro corrisponde alla ricerca.</p>
-  </main>
+  </div>
+  <p class="hint">Trascina, usa le frecce o la rotella per scorrere.</p>
+  <p id="empty" class="empty" hidden>Nessun lavoro corrisponde alla ricerca.</p>
 
   <footer><p>Sito in costruzione · contenuti segnaposto</p></footer>
 
