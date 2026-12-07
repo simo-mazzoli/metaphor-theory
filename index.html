@@ -19,6 +19,12 @@
     <div class="selects">
       <select id="theorySel" aria-label="Filtra per teoria"></select>
       <select id="authorSel" aria-label="Filtra per autore"></select>
+      <select id="statusSel" aria-label="Filtra per stato di lettura">
+        <option value="">Tutti gli stati</option>
+        <option value="da-leggere">Da leggere</option>
+        <option value="in-lettura">In lettura</option>
+        <option value="letto">Letto</option>
+      </select>
       <button id="reset" type="button" class="reset" hidden>Azzera filtri</button>
     </div>
     <div class="nav">
@@ -46,10 +52,22 @@
       <label class="wide" id="l-summary">Riassunto <textarea id="f-summary" rows="3"></textarea></label>
       <div class="wide actions">
         <button type="submit" class="primary">Aggiungi alla timeline</button>
+        <button type="button" id="propose" class="ghost2" title="Apre una issue GitHub precompilata">Proponi al repository ↗</button>
         <span class="muted">Le voci restano salvate in questo browser (<span id="count"></span>).</span>
         <button type="button" id="export" class="ghost">Copia per data.js</button>
       </div>
     </form>
+  </details>
+
+  <details id="dataPanel" class="add">
+    <summary>Dati: BibTeX, backup e ripristino</summary>
+    <div class="datarow">
+      <button id="bibAll" type="button">Esporta BibTeX (voci filtrate)</button>
+      <span id="bibCount" class="muted"></span>
+      <button id="backup" type="button">Scarica backup (voci e note tue)</button>
+      <label class="filebtn">Ripristina da backup <input id="restore" type="file" accept="application/json" hidden></label>
+    </div>
+    <p class="muted">Per usare note e voci su un altro dispositivo: scarica il backup qui e ripristinalo lì. Nulla viene inviato a un server.</p>
   </details>
 
   <div class="minimap-wrap">

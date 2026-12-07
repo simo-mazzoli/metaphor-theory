@@ -6,9 +6,9 @@ try { local = JSON.parse(localStorage.getItem(STORE) || "[]"); } catch (e) { loc
 const $ = id => document.getElementById(id);
 const tl = $("timeline"), filters = $("filters"), search = $("search"), empty = $("empty");
 const scroller = $("scroller"), form = $("addForm"), areaSel = $("f-area");
-const theorySel = $("theorySel"), authorSel = $("authorSel"), resetBtn = $("reset");
+const statusSel = $("statusSel"), theorySel = $("theorySel"), authorSel = $("authorSel"), resetBtn = $("reset");
 const linksSvg = $("links"), panel = $("panel"), mini = $("minimap");
-let active = null, activeTheory = "", activeAuthor = "", selected = null;
+let active = null, activeTheory = "", activeAuthor = "", activeStatus = "", selected = null;
 
 const REL = {
   sviluppa: { c: "#6c5ce7", fwd: "sviluppa", back: "sviluppato da" },
@@ -24,6 +24,70 @@ const byId = id => all().find(w => w.id === id);
 const tagList = () => [...new Set(all().flatMap(w => w.tags))].sort();
 const color = t => `var(--c${tagList().indexOf(t) % 7})`;
 const save = () => localStorage.setItem(STORE, JSON.stringify(local));
+const PSTORE = "metaphor-theory-personal-v1";
+let personal = {};
+try { personal = JSON.parse(localStorage.getItem(PSTORE) || "{}") || {}; } catch (e) { personal = {}; }
+const savePersonal = () => localStorage.setItem(PSTORE, JSON.stringify(personal));
+const STATUS = { "da-leggere": "da leggere", "in-lettura": "in lettura", "letto": "letto" };
+
+// ---- citazioni e BibTeX ----
+const MULTI = ["Beigman Klebanov"];
+function splitName(n) {
+  if (/ Group$/.test(n)) return { corp: n };
+  let jr = "";
+  n = n.replace(/\s+(Jr\.?)$/, (_, j) => { jr = j; return ""; });
+  for (const m of MULTI) if (n.endsWith(" " + m)) return { fam: m, giv: n.slice(0, -m.length - 1), jr };
+  const t = n.split(/\s+/);
+  return t.length === 1 ? { fam: t[0], giv: "", jr } : { fam: t.pop(), giv: t.join(" "), jr };
+}
+const bibName = n => {
+  const x = splitName(n);
+  return x.corp ? `{${x.corp}}` : [x.fam, x.jr, x.giv].filter(Boolean).join(", ");
+};
+const isEditor = w => /\(a cura di\)/.test(w.author || "");
+const hasEtAl = w => /\bet al\.?/.test(w.author || "");
+const bibtexEsc = t => String(t ?? "").replace(/([&%$#_])/g, "\\$1");
+
+function bibtex(w) {
+  const b = w.bib || { t: "misc" };
+  const names = authorNames(w).map(bibName);
+  if (names.length && hasEtAl(w)) names.push("others");
+  const f = [];
+  const add = (k, v) => v && f.push(`  ${k} = {${bibtexEsc(v)}}`);
+  if (names.length) f.push(`  ${isEditor(w) ? "editor" : "author"} = {${names.join(" and ")}}`);
+  add("title", w.title);
+  f.push(`  year = {${w.year}}`);
+  const pages = (b.pp || "").replace("–", "--");
+  if (b.t === "article") { add("journal", b.cont); add("volume", b.vol); add("number", b.iss); add("pages", pages); }
+  if (b.t === "incollection" || b.t === "inproceedings") { add("booktitle", b.cont); add("editor", b.ed); add("pages", pages); add("publisher", b.pub); }
+  if (b.t === "book") { if (b.ed && !isEditor(w)) add("editor", b.ed); add("publisher", b.pub); add("series", b.series); }
+  if (b.t === "misc") add("note", b.note || w.source);
+  add("doi", b.doi);
+  if (w.type === "nota") add("note", w.summary);
+  const type = { article: "article", incollection: "incollection", inproceedings: "inproceedings", book: "book" }[b.t] || "misc";
+  return `@${type}{${w.id},\n${f.join(",\n")}\n}`;
+}
+
+function citation(w) {
+  const b = w.bib || {};
+  const au = authorNames(w).join(", ").replace(/, ([^,]+)$/, " & $1") + (hasEtAl(w) ? " et al." : "") + (isEditor(w) ? " (a cura di)" : "");
+  let v = "";
+  if (b.t === "article") v = `${b.cont}${b.vol ? ", " + b.vol : ""}${b.iss ? "(" + b.iss + ")" : ""}${b.pp ? ", " + b.pp : ""}`;
+  else if (b.t === "incollection" || b.t === "inproceedings")
+    v = `In ${b.ed ? b.ed + " (a cura di), " : ""}${b.cont}${b.pp ? " (pp. " + b.pp + ")" : ""}${b.pub ? ". " + b.pub : ""}`;
+  else if (b.t === "book") v = b.pub || w.source || "";
+  else v = b.note || w.source || "";
+  const t = /[.?!]$/.test(w.title) ? w.title : w.title + ".";
+  return `${au ? au + " " : ""}(${w.year}). ${t} ${v}${v && !/[.?!]$/.test(v) ? "." : ""}${b.doi ? " https://doi.org/" + b.doi : ""}`.replace(/\s+/g, " ").trim();
+}
+
+async function copyText(text, btn) {
+  const old = btn.textContent;
+  try { await navigator.clipboard.writeText(text); btn.textContent = "Copiato!"; }
+  catch { prompt("Copia il testo:", text); }
+  setTimeout(() => { btn.textContent = old; }, 1500);
+}
+
 const short = w => `${authorNames(w)[0]?.split(" ").pop() || "Nota"}${authorNames(w).length > 1 ? " et al." : ""} ${w.year}`;
 
 const authorNames = w => w.type === "nota" || !w.author ? [] :
@@ -77,6 +141,7 @@ const matches = (w, q) =>
   (!active || w.tags.includes(active)) &&
   (!activeTheory || w.theory === activeTheory) &&
   (!activeAuthor || authorNames(w).includes(activeAuthor)) &&
+  (!activeStatus || (personal[w.id]?.status || "") === activeStatus) &&
   (!q || (w.author + " " + w.title + " " + (w.summary || "")).toLowerCase().includes(q));
 
 // ---------- timeline ----------
@@ -95,7 +160,7 @@ function render(keepScroll) {
     <li class="item${isNote ? " note" : ""}" data-id="${esc(w.id)}" style="--c:${color(w.tags[0])}">
       <article class="card" tabindex="0">
         ${w.local ? `<button class="del" data-id="${esc(w.id)}" title="Elimina" aria-label="Elimina">×</button>` : ""}
-        <p class="author">${isNote ? "Nota" : esc(w.author)}${w.local ? ' <span class="mine">tuo</span>' : ""}</p>
+        <p class="author">${isNote ? "Nota" : esc(w.author)}${personal[w.id]?.status ? ` <span class="st st-${esc(personal[w.id].status)}">${STATUS[personal[w.id].status] || ""}</span>` : ""}${personal[w.id]?.note ? ' <span class="st st-nota" title="Hai una nota personale">✎</span>' : ""}${w.local ? ' <span class="mine">tuo</span>' : ""}</p>
         ${w.theory ? `<p class="theory" style="--t:${color(w.tags[0])}">◆ ${esc(w.theory)}</p>` : ""}
         <h2>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(w.title)}</a>` : esc(w.title)}</h2>
         ${isNote && w.author ? `<p class="source">${esc(w.author)}</p>` : ""}
@@ -107,7 +172,7 @@ function render(keepScroll) {
     </li>`;
   }).join(""));
   empty.hidden = list.length > 0;
-  resetBtn.hidden = !(active || activeTheory || activeAuthor || q);
+  resetBtn.hidden = !(active || activeTheory || activeAuthor || activeStatus || q);
   scroller.scrollLeft = keepScroll ? left : 0;
   renderMini(list);
   applySelection();
@@ -140,16 +205,38 @@ function applySelection() {
 
 function renderPanel(r, visible) {
   const me = byId(selected);
+  const p = personal[selected] || {};
   const row = (x, label) => `<button class="pl" data-go="${esc(x.w.id)}" style="--rc:${REL[x.type]?.c || "#999"}">
       <b>${label}</b> ${esc(short(x.w))} <span>${esc(x.w.title.length > 60 ? x.w.title.slice(0, 58) + "…" : x.w.title)}</span>${visible.has(x.w.id) ? "" : " <i>(filtrata)</i>"}</button>`;
   const lines = [
     ...r.out.map(x => row(x, "→ " + REL[x.type].fwd)),
     ...r.inc.map(x => row(x, "← " + REL[x.type].back))
   ];
+  const url = safeUrl(me.link);
   panel.hidden = false;
   panel.innerHTML = `
     <div class="ph"><strong>${esc(short(me))}</strong> · ${esc(me.title)}
       <button class="pc" aria-label="Chiudi">×</button></div>
+    <div class="pgrid">
+      <div>
+        <h3>Citazione</h3>
+        <p class="cite">${esc(citation(me))}</p>
+        <div class="pbtns">
+          <button data-act="cite">Copia citazione</button>
+          <button data-act="bib">Copia BibTeX</button>
+          ${url ? `<a class="btnlink" href="${esc(url)}" target="_blank" rel="noopener">Apri DOI ↗</a>` : ""}
+        </div>
+      </div>
+      <div>
+        <h3>Le tue note <span class="muted">(solo in questo browser)</span></h3>
+        <select id="p-status" aria-label="Stato di lettura">
+          <option value="">Stato di lettura…</option>
+          ${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${p.status === k ? " selected" : ""}>${v}</option>`).join("")}
+        </select>
+        <textarea id="p-note" rows="3" placeholder="Appunti personali su questo lavoro…">${esc(p.note || "")}</textarea>
+      </div>
+    </div>
+    <h3>Collegamenti</h3>
     ${lines.length ? `<div class="plist">${lines.join("")}</div>` :
       `<p class="muted">Nessun collegamento registrato per questa voce.</p>`}
     <p class="legend">${Object.values(REL).map(x => `<span><i style="background:${x.c}"></i>${x.fwd}</span>`).join("")}</p>`;
@@ -203,13 +290,28 @@ tl.addEventListener("keydown", e => {
     e.preventDefault(); select(e.target.closest(".item").dataset.id);
   }
 });
+panel.addEventListener("change", e => {
+  if (e.target.id === "p-note" && selected) { render(true); return; }
+  if (e.target.id !== "p-status" || !selected) return;
+  personal[selected] = { ...(personal[selected] || {}), status: e.target.value };
+  if (!personal[selected].status && !personal[selected].note) delete personal[selected];
+  savePersonal(); render(true);
+});
+panel.addEventListener("input", e => {
+  if (e.target.id !== "p-note" || !selected) return;
+  personal[selected] = { ...(personal[selected] || {}), note: e.target.value };
+  if (!personal[selected].status && !personal[selected].note) delete personal[selected];
+  savePersonal();
+});
 panel.addEventListener("click", e => {
+  const act = e.target.closest("[data-act]");
+  if (act && selected) { const w = byId(selected); copyText(act.dataset.act === "bib" ? bibtex(w) : citation(w), act); return; }
   if (e.target.closest(".pc")) { selected = null; applySelection(); return; }
   const g = e.target.closest("[data-go]");
   if (!g) return;
   const id = g.dataset.go;
   if (!tl.querySelector(`.item[data-id="${CSS.escape(id)}"]`)) { // voce nascosta dai filtri
-    active = null; activeTheory = ""; activeAuthor = ""; search.value = "";
+    active = null; activeTheory = ""; activeAuthor = ""; activeStatus = ""; statusSel.value = ""; search.value = "";
     renderFilters(); render(true);
   }
   selected = id; applySelection(); centerOn(id);
@@ -278,8 +380,9 @@ filters.addEventListener("click", e => {
 search.addEventListener("input", () => render());
 theorySel.addEventListener("change", () => { activeTheory = theorySel.value; render(); });
 authorSel.addEventListener("change", () => { activeAuthor = authorSel.value; render(); });
+statusSel.addEventListener("change", () => { activeStatus = statusSel.value; render(); });
 resetBtn.addEventListener("click", () => {
-  active = null; activeTheory = ""; activeAuthor = ""; search.value = "";
+  active = null; activeTheory = ""; activeAuthor = ""; activeStatus = ""; statusSel.value = ""; search.value = "";
   renderFilters(); render();
 });
 
@@ -324,6 +427,65 @@ exportBtn.addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(js); exportBtn.textContent = "Copiato!"; }
   catch { prompt("Copia queste righe in data.js:", js); }
   setTimeout(() => exportBtn.textContent = "Copia per data.js", 1800);
+});
+
+// ---------- dati: backup, import, BibTeX ----------
+const download = (name, text, type) => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+$("bibAll").addEventListener("click", () => {
+  const q = search.value.trim().toLowerCase();
+  const list = all().filter(w => matches(w, q) && w.type !== "nota");
+  download("metaphor-theory.bib", list.map(bibtex).join("\n\n") + "\n", "text/plain");
+  $("bibCount").textContent = `${list.length} voci esportate`;
+});
+$("backup").addEventListener("click", () => {
+  download("metaphor-theory-backup.json", JSON.stringify({ v: 1, local, personal }, null, 1), "application/json");
+});
+const cleanEntry = x => {
+  if (!x || typeof x !== "object" || typeof x.title !== "string" || !Number.isFinite(+x.year) || !Array.isArray(x.tags)) return null;
+  const str = v => typeof v === "string" ? v.slice(0, 2000) : "";
+  const tags = x.tags.map(str).filter(Boolean).slice(0, 4);
+  return { id: str(x.id) || "l" + Date.now() + Math.random().toString(36).slice(2, 6), local: true,
+    type: x.type === "nota" ? "nota" : "paper", year: +x.year, label: str(x.label), author: str(x.author), title: str(x.title),
+    source: str(x.source), summary: str(x.summary), tags: tags.length ? tags : ["Varie"],
+    link: safeUrl(str(x.link)), ...(x.theory ? { theory: str(x.theory) } : {}) };
+};
+$("restore").addEventListener("change", async e => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    const add = (d.local || []).map(cleanEntry).filter(Boolean);
+    const ids = new Set(local.map(x => x.id));
+    let n = 0;
+    add.forEach(x => { if (!ids.has(x.id) && !base.some(b => b.id === x.id)) { local.push(x); n++; } });
+    Object.entries(d.personal || {}).forEach(([k, v]) => {
+      if (!v || typeof v !== "object") return;
+      const e = { status: STATUS[v.status] ? v.status : "", note: typeof v.note === "string" ? v.note.slice(0, 5000) : "" };
+      if (e.status || e.note) personal[k] = e;
+    });
+    save(); savePersonal(); renderFilters(); render(true); updateCount();
+    alert(`Importate ${n} voci nuove e le note personali.`);
+  } catch { alert("File non valido."); }
+});
+
+// ---------- proposta al repository (issue GitHub precompilata) ----------
+$("propose").addEventListener("click", () => {
+  if (!form.reportValidity()) return;
+  const v = id => $(id).value.trim();
+  const year = parseInt(v("f-year"), 10);
+  const area = areaSel.value === "__new" ? (v("f-newarea") || "Varie") : areaSel.value;
+  const entry = { year, author: v("f-author"), title: v("f-title"), source: v("f-source"),
+    ...(v("f-theory") ? { theory: v("f-theory") } : {}), tags: [area], summary: v("f-summary"), link: safeUrl(v("f-link")) };
+  if (v("f-type") === "nota") entry.type = "nota";
+  const body = "Proposta di nuova voce per la timeline (da incollare in `data.js`):\n\n```js\n  " + JSON.stringify(entry) + ",\n```\n";
+  const url = "https://github.com/simo-mazzoli/metaphor-theory/issues/new?title=" +
+    encodeURIComponent("Nuova voce: " + entry.title.slice(0, 80)) + "&body=" + encodeURIComponent(body);
+  window.open(url, "_blank", "noopener");
 });
 
 // ---------- navigazione ----------

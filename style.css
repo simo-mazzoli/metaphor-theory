@@ -115,3 +115,17 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;padding:1.5rem}
 .legend span{display:flex;align-items:center;gap:.35rem}
 .legend i{width:18px;height:3px;border-radius:2px;display:inline-block}
 .muted{color:var(--muted);font-size:.85rem}
+
+/* scheda: citazione, note, stato */
+.panel h3{margin:1rem 0 .4rem;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 1.5rem}
+.cite{margin:0;font-size:.85rem;line-height:1.5;background:#f3f4fa;border-radius:8px;padding:.6rem .8rem}
+.pbtns{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
+.pbtns button,.btnlink,.datarow button,.filebtn,.ghost2{font:inherit;font-size:.78rem;font-weight:700;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:.4rem .9rem;cursor:pointer;text-decoration:none}
+.pbtns button:hover,.btnlink:hover,.datarow button:hover,.filebtn:hover,.ghost2:hover{background:var(--ink);color:#fff;border-color:var(--ink)}
+.panel select,.panel textarea{font:inherit;font-size:.85rem;width:100%;padding:.45rem .7rem;border:1px solid var(--line);border-radius:8px;background:#fff;margin-bottom:.4rem}
+.panel textarea{resize:vertical}
+.st{display:inline-block;font-size:.6rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border-radius:4px;padding:0 .4rem;margin-left:.3rem;vertical-align:middle;color:#fff}
+.st-letto{background:#00a389}.st-in-lettura{background:#e08a00}.st-da-leggere{background:#6b7090}.st-nota{background:#6c5ce7}
+.datarow{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;padding:.3rem 0 .6rem}
+.add .ghost2{font-size:.85rem;padding:.55rem 1.1rem}
