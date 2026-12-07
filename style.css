@@ -286,3 +286,74 @@ details[open]>summary .ico{transform:rotate(45deg)}
 body.view-tree .bg i{opacity:.22}
 body.view-tree .rw,body.view-tree .rp,body.view-tree .rc{background:rgba(255,255,255,.72)}
 .card{background:rgba(255,255,255,.72)}
+
+/* ===== Sticky floating bar ===== */
+.tabs{position:sticky;top:.7rem;z-index:60;align-items:center;gap:.25rem;width:max-content;max-width:calc(100% - 2*clamp(1.25rem,5vw,4rem));
+  margin:.8rem clamp(1.25rem,5vw,4rem) .4rem;padding:.3rem;border-radius:999px;
+  background:var(--glass);border:1px solid var(--glass-b);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);
+  box-shadow:0 10px 30px -12px rgba(30,20,80,.3)}
+.tabs button{border:0;background:transparent;backdrop-filter:none}
+.tabs button.on{background:var(--ink);color:var(--bg)}
+.tabs button.on svg{color:var(--bg)}
+.tspace{flex:1;min-width:.4rem}
+.tbtn{padding:.5rem .65rem!important;border-radius:999px;color:var(--ink)!important;display:inline-flex;align-items:center;gap:.4rem;position:relative}
+.tbtn:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)!important}
+#filtersBtn{display:none}
+#filtersBtn.active::after{content:"";position:absolute;top:.3rem;right:.3rem;width:8px;height:8px;border-radius:50%;background:var(--c4)}
+.i-sun{display:none}
+html[data-theme=dark] .i-sun{display:inline-flex}
+html[data-theme=dark] .i-moon{display:none}
+@media(max-width:700px){
+  .tabs{width:auto;max-width:none;margin-right:clamp(1.25rem,5vw,4rem)}
+  .tabs button{font-size:.82rem;padding:.5rem .8rem}
+  #filtersBtn{display:inline-flex}
+  body.view-tree #filtersBtn{display:none}
+  .controls .chips,.controls .selects,.controls .nav{display:none}
+  body.filters-open .controls .chips,body.filters-open .controls .selects{display:flex}
+  .controls{padding-top:.4rem}
+  #search{flex:1 1 100%;min-width:0}
+  .selects select{max-width:100%;flex:1 1 45%}
+  .hint{display:none}
+}
+@media(max-width:420px){#filtersBtn span{display:none}.tabs button{padding:.5rem .65rem}}
+
+/* ===== Dark mode ===== */
+html[data-theme=dark]{color-scheme:dark;
+  --bg:#0d0e15;--ink:#eceef8;--muted:#a3a7bd;--line:rgba(255,255,255,.14);--card:rgba(32,34,52,.62);
+  --glass:rgba(255,255,255,.06);--glass-b:rgba(255,255,255,.12);
+  --c0:#8b7dff;--c1:#2ed3a0;--c2:#ff8e6e;--c3:#56a4ff;--c4:#ff6fa6;--c5:#ffb84d;--c6:#2cc9d8}
+html[data-theme=dark] .bg i{opacity:.28;filter:blur(120px)}
+html[data-theme=dark] .bg .b1{background:#5a47e0}
+html[data-theme=dark] .bg .b2{background:#c24a7a}
+html[data-theme=dark] .bg .b3{background:#1b9b8a}
+html[data-theme=dark] body.view-tree .bg i{opacity:.2}
+html[data-theme=dark] .grain{mix-blend-mode:screen;opacity:.09}
+html[data-theme=dark] h1{background:linear-gradient(120deg,#fff 15%,var(--c0) 60%,var(--c4));-webkit-background-clip:text;background-clip:text}
+html[data-theme=dark] .eyebrow{color:#b5acff}
+html[data-theme=dark] .card{background:var(--card);box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 18px 40px -18px rgba(0,0,0,.7)}
+html[data-theme=dark] .item.note .card{background:rgba(70,58,24,.5)}
+html[data-theme=dark] .card p,html[data-theme=dark] .alist,html[data-theme=dark] .ptext,html[data-theme=dark] .ev p{color:#d6d9ea}
+html[data-theme=dark] .lead,html[data-theme=dark] .treeintro,html[data-theme=dark] .hint,html[data-theme=dark] .minimap-note,html[data-theme=dark] footer,html[data-theme=dark] .muted{color:var(--muted)}
+html[data-theme=dark] .card .source,html[data-theme=dark] .card .author,html[data-theme=dark] .rw span,html[data-theme=dark] .evb span,html[data-theme=dark] .pl span,html[data-theme=dark] .pl i{color:#a9adc4}
+html[data-theme=dark] .rc,html[data-theme=dark] .rw,html[data-theme=dark] .rp,html[data-theme=dark] .evb,html[data-theme=dark] body.view-tree .rw,html[data-theme=dark] body.view-tree .rp,html[data-theme=dark] body.view-tree .rc{background:rgba(255,255,255,.06);color:var(--ink)}
+html[data-theme=dark] .rc:hover{background:color-mix(in srgb,var(--k) 18%,#15161f)}
+html[data-theme=dark] .rc.sel,html[data-theme=dark] .rc.on{background:var(--k);color:#0d0e15}
+html[data-theme=dark] .rc.sel i,html[data-theme=dark] .rc.on i{background:#0d0e15}
+html[data-theme=dark] .rc.sel small,html[data-theme=dark] .rc.on small{color:#0d0e15}
+html[data-theme=dark] .rw:hover,html[data-theme=dark] .rp:hover,html[data-theme=dark] .evb:hover,html[data-theme=dark] .tl:hover{background:rgba(255,255,255,.13)}
+html[data-theme=dark] .rw.on:not(.sel){background:color-mix(in srgb,var(--k) 16%,transparent)}
+html[data-theme=dark] .ring{background:#15161f}
+html[data-theme=dark] .cite{background:rgba(255,255,255,.07)}
+html[data-theme=dark] #search,html[data-theme=dark] .ttools input[type=search],html[data-theme=dark] .selects select,
+html[data-theme=dark] .panel select,html[data-theme=dark] .panel textarea,html[data-theme=dark] .add input,html[data-theme=dark] .add select,html[data-theme=dark] .add textarea{background:rgba(255,255,255,.08);color:var(--ink);border-color:var(--glass-b)}
+html[data-theme=dark] select option{background:#1a1b27;color:var(--ink)}
+html[data-theme=dark] .chip{background:rgba(255,255,255,.04)}
+html[data-theme=dark] .chip.on{color:#0d0e15}
+html[data-theme=dark] .nav button,html[data-theme=dark] .pbtns button,html[data-theme=dark] .btnlink,html[data-theme=dark] .datarow button,html[data-theme=dark] .filebtn,html[data-theme=dark] .ghost2{background:rgba(255,255,255,.07);color:var(--ink);border-color:var(--glass-b)}
+html[data-theme=dark] .nav button:hover,html[data-theme=dark] .pbtns button:hover,html[data-theme=dark] .btnlink:hover,html[data-theme=dark] .datarow button:hover,html[data-theme=dark] .filebtn:hover,html[data-theme=dark] .ghost2:hover{background:var(--ink);color:#0d0e15}
+html[data-theme=dark] .item::before{background:var(--line)}
+html[data-theme=dark] .mview{background:rgba(255,255,255,.1)}
+html[data-theme=dark] .tabs{box-shadow:0 10px 30px -12px rgba(0,0,0,.7)}
+html[data-theme=dark] .tags span{background:color-mix(in srgb,var(--t) 22%,transparent)}
+html[data-theme=dark] .k-free,html[data-theme=dark] .k-sup{color:#2ed3a0}
+html[data-theme=dark] .k-contested,html[data-theme=dark] .k-att{color:#ff6b7f}
