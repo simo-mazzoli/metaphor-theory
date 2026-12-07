@@ -501,14 +501,6 @@ scroller.addEventListener("keydown", e => {
   if (e.key === "ArrowRight") scroller.scrollBy({ left: 200, behavior: "smooth" });
   if (e.key === "ArrowLeft") scroller.scrollBy({ left: -200, behavior: "smooth" });
 });
-scroller.addEventListener("wheel", e => {
-  if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && scroller.scrollWidth > scroller.clientWidth) {
-    const max = scroller.scrollWidth - scroller.clientWidth;
-    const next = scroller.scrollLeft + e.deltaY;
-    if (next > 0 && next < max) { e.preventDefault(); scroller.scrollLeft = next; }
-  }
-}, { passive: false });
-
 let down = false, startX = 0, startL = 0, scrollerMoved = false;
 scroller.addEventListener("pointerdown", e => {
   if (e.pointerType !== "mouse" || e.target.closest("a,button")) return;
