@@ -1,16 +1,16 @@
-// Vista "Albero teorico": tre colonne (correnti → studi → proposizioni) con focus sulla selezione.
+// "Theory tree" view: three columns (currents → studies → propositions) with focus on the selection.
 (function () {
   const T = window.TREE;
   const STANCE = {
-    sup: { c: "#00a389", label: "sostiene" },
-    att: { c: "#e0314b", label: "contesta" },
-    qual: { c: "#8a8fb0", label: "sfuma / discute" }
+    sup: { c: "#00a389", label: "supports" },
+    att: { c: "#e0314b", label: "contests" },
+    qual: { c: "#8a8fb0", label: "qualifies / discusses" }
   };
   const wById = new Map(base.map(w => [w.id, w]));
   const root = $("tcols"), lines = $("tlines"), tp = $("treePanel");
   const search = $("tsearch"), showAll = $("tall"), resetT = $("treset");
 
-  // ---- modello ----
+  // ---- model ----
   T.currents.forEach(c => { c.works = c.works.filter(id => wById.has(id)).sort((a, b) => wById.get(a).year - wById.get(b).year); });
   const curOf = {};
   T.currents.forEach(c => c.works.forEach(id => { curOf[id] = c; }));
@@ -25,9 +25,9 @@
   edges.forEach(e => (propsOf[e.w] = propsOf[e.w] || []).push(e));
   const txt = {};
   base.forEach(w => { txt[w.id] = (w.author + " " + w.title + " " + (w.summary || "")).toLowerCase(); });
-  T.props.forEach(p => { txt[p.id] = (p.short + " " + p.text).toLowerCase(); });
+  T.props.forEach(p => { txt[p.id] = (p.short + " " + p.text + " " + (p.args || []).join(" ")).toLowerCase(); });
 
-  // ---- costruzione ----
+  // ---- build ----
   function build() {
     $("listC").innerHTML = T.currents.map(c =>
       `<button class="rc" data-c="${c.id}" style="--k:${c.color}"><i></i><span>${esc(c.name)}</span><small>${c.works.length}</small></button>`).join("");
@@ -51,7 +51,7 @@
       </div>`).join("");
   }
 
-  // ---- selezione ----
+  // ---- selection ----
   let sel = null;
   const same = (a, b) => a && b && a.t === b.t && a.id === b.id;
   function related() {
@@ -138,24 +138,35 @@
     lines.innerHTML = out;
   }
 
+  const KIND = { theory: "theory", experiment: "experiment", review: "review / synthesis", corpus: "corpus / discourse study", computational: "computational", method: "method" };
+  const stanceTag = k => `<b class="st-${k}" style="color:${STANCE[k].c}">${STANCE[k].label}</b>`;
+  const list = a => a && a.length ? `<ul class="alist">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+  const note = "<p class=\"muted\">Stances, arguments and evidence notes are paraphrased and interpretive: check them against the sources.</p>";
   function renderPanel() {
-    if (!sel) { tp.innerHTML = `<p class="muted">Seleziona una proposizione, uno studio o una corrente per vedere i collegamenti. Le proposizioni sono
-      formulate qui in modo sintetico; le posizioni (sostiene / contesta / sfuma) sono una lettura interpretativa.</p>`; return; }
+    if (!sel) { tp.innerHTML = `<p class="muted">Select a proposition, a study or a current to see how they connect. For a proposition you will also see the main arguments, the objections and what each study found. Stances (supports / contests / qualifies) are an interpretive reading.</p>`; return; }
     if (sel.t === "w") {
       const w = wById.get(sel.id);
-      tp.innerHTML = `<div class="ph"><strong>${esc(short(w))}</strong> · ${esc(w.title)}<button class="pc" data-close aria-label="Chiudi">×</button></div>
+      const es = propsOf[sel.id] || [];
+      tp.innerHTML = `<div class="ph"><strong>${esc(short(w))}</strong> · ${esc(w.title)}<button class="pc" data-close aria-label="Close">×</button></div>
         <p class="cite">${esc(citation(w))}</p>
-        <p class="claim sm">${esc(w.summary)}</p>
-        <div class="pbtns"><button data-tl="${esc(w.id)}">Mostra nella timeline</button></div>
-        ${propsOf[sel.id] ? "" : `<p class="muted">Nessuna proposizione registrata per questo studio.</p>`}`;
+        <p class="claim sm"><span class="kind">${esc(KIND[w.kind] || "work")}</span> ${esc(w.summary)}</p>
+        ${es.length ? `<h3>Propositions it bears on</h3><div class="evl">${es.map(e => { const p = propById.get(e.p);
+          return `<div class="ev"><button class="evb" data-pp="${p.id}">${stanceTag(e.k)} ${esc(p.short)}</button>${p.ev && p.ev[sel.id] ? `<p>${esc(p.ev[sel.id])}</p>` : ""}</div>`; }).join("")}</div>` : `<p class="muted">No proposition recorded for this study.</p>`}
+        <div class="pbtns"><button data-tl="${esc(w.id)}">Show in timeline</button></div>${note}`;
     } else if (sel.t === "p") {
       const p = propById.get(sel.id);
-      tp.innerHTML = `<div class="ph"><strong>Proposizione</strong> · ${esc(T.themes.find(t => t.id === p.theme).name)}<button class="pc" data-close aria-label="Chiudi">×</button></div>
+      const grp = k => edges.filter(e => e.p === p.id && e.k === k);
+      const block = (k, title) => grp(k).length ? `<h3 style="color:${STANCE[k].c}">${title} (${grp(k).length})</h3><div class="evl">${grp(k).map(e => { const w = wById.get(e.w);
+        return `<div class="ev"><button class="evb" data-ww="${w.id}"><b>${esc(short(w))}</b> <span>${esc(w.title)}</span> <i class="kd">${esc(KIND[w.kind] || "")}</i></button>${p.ev && p.ev[w.id] ? `<p>${esc(p.ev[w.id])}</p>` : ""}</div>`; }).join("")}</div>` : "";
+      tp.innerHTML = `<div class="ph"><strong>Proposition</strong> · ${esc(T.themes.find(t => t.id === p.theme).name)}<button class="pc" data-close aria-label="Close">×</button></div>
         <p class="claim">${esc(p.text)}</p>
-        <p class="muted">${p.sup.length} studi la sostengono${p.att.length ? `, ${p.att.length} la contestano` : ", nessuno fra quelli registrati la contesta"}${p.qual.length ? `, ${p.qual.length} la sfumano o la discutono` : ""}.</p>`;
+        <p class="muted">${p.sup.length} support it${p.att.length ? `, ${p.att.length} contest it` : ", none of the recorded studies contests it"}${p.qual.length ? `, ${p.qual.length} qualify or discuss it` : ""}.</p>
+        <div class="pgrid2"><div><h3>Arguments</h3>${list(p.args) || '<p class="muted">–</p>'}</div>
+        <div><h3>Objections</h3>${list(p.obj) || '<p class="muted">None recorded.</p>'}</div></div>
+        ${block("sup", "Evidence and studies in support")}${block("att", "Studies that contest it")}${block("qual", "Studies that qualify or discuss it")}${note}`;
     } else {
       const c = curById.get(sel.id);
-      tp.innerHTML = `<div class="ph"><strong style="color:${c.color}">${esc(c.name)}</strong><button class="pc" data-close aria-label="Chiudi">×</button></div>
+      tp.innerHTML = `<div class="ph"><strong style="color:${c.color}">${esc(c.name)}</strong><button class="pc" data-close aria-label="Close">×</button></div>
         <p class="claim sm">${esc(c.desc)}</p>`;
     }
   }
@@ -171,7 +182,10 @@
   tp.addEventListener("click", e => {
     if (e.target.closest("[data-close]")) { sel = null; apply(); return; }
     const tl = e.target.closest("[data-tl]");
-    if (tl) openInTimeline(tl.dataset.tl);
+    if (tl) { openInTimeline(tl.dataset.tl); return; }
+    const pp = e.target.closest("[data-pp]"), ww = e.target.closest("[data-ww]");
+    if (pp) { sel = { t: "p", id: pp.dataset.pp }; apply(); }
+    else if (ww) { sel = { t: "w", id: ww.dataset.ww }; apply(); }
   });
   search.addEventListener("input", apply);
   showAll.addEventListener("change", apply);
@@ -181,14 +195,14 @@
   });
   window.addEventListener("resize", () => requestAnimationFrame(drawLines));
 
-  // ---- cambio vista ----
+  // ---- view switch ----
   function setView(v, keep) {
     document.body.classList.toggle("view-tree", v === "tree");
     $("tab-timeline").classList.toggle("on", v !== "tree");
     $("tab-tree").classList.toggle("on", v === "tree");
     $("tab-timeline").setAttribute("aria-selected", v !== "tree");
     $("tab-tree").setAttribute("aria-selected", v === "tree");
-    if (!keep) history.replaceState(null, "", v === "tree" ? "#albero" : location.pathname + location.search);
+    if (!keep) history.replaceState(null, "", v === "tree" ? "#tree" : location.pathname + location.search);
     if (v !== "tree") { applySelection(); updateViewport(); }
     else requestAnimationFrame(drawLines);
   }
@@ -202,9 +216,9 @@
   }
   $("tab-timeline").addEventListener("click", () => setView("timeline"));
   $("tab-tree").addEventListener("click", () => setView("tree"));
-  window.addEventListener("hashchange", () => setView(location.hash === "#albero" ? "tree" : "timeline", true));
+  window.addEventListener("hashchange", () => setView(location.hash === "#tree" ? "tree" : "timeline", true));
 
   build();
   apply();
-  setView(location.hash === "#albero" ? "tree" : "timeline", true);
+  setView(location.hash === "#tree" ? "tree" : "timeline", true);
 })();

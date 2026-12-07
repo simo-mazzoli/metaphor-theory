@@ -11,10 +11,10 @@ const linksSvg = $("links"), panel = $("panel"), mini = $("minimap");
 let active = null, activeTheory = "", activeAuthor = "", activeStatus = "", selected = null;
 
 const REL = {
-  sviluppa: { c: "#6c5ce7", fwd: "sviluppa", back: "sviluppato da" },
-  critica: { c: "#e0314b", fwd: "critica", back: "criticato da" },
-  applica: { c: "#00a389", fwd: "applica / verifica", back: "applicato da" },
-  dialoga: { c: "#e08a00", fwd: "dialoga con", back: "in dialogo con" }
+  develops: { c: "#6c5ce7", fwd: "develops", back: "developed by" },
+  criticizes: { c: "#e0314b", fwd: "criticizes", back: "criticized by" },
+  applies: { c: "#00a389", fwd: "applies / tests", back: "applied by" },
+  engages: { c: "#e08a00", fwd: "engages with", back: "engaged by" }
 };
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -28,10 +28,10 @@ const PSTORE = "metaphor-theory-personal-v1";
 let personal = {};
 try { personal = JSON.parse(localStorage.getItem(PSTORE) || "{}") || {}; } catch (e) { personal = {}; }
 const savePersonal = () => localStorage.setItem(PSTORE, JSON.stringify(personal));
-const STATUS = { "da-leggere": "da leggere", "in-lettura": "in lettura", "letto": "letto" };
+const STATUS = { "da-leggere": "to read", "in-lettura": "reading", "letto": "read" };
 
 // ---- citazioni e BibTeX ----
-const MULTI = ["Beigman Klebanov"];
+const MULTI = ["Beigman Klebanov", "Van Petten"];
 function splitName(n) {
   if (/ Group$/.test(n)) return { corp: n };
   let jr = "";
@@ -44,7 +44,7 @@ const bibName = n => {
   const x = splitName(n);
   return x.corp ? `{${x.corp}}` : [x.fam, x.jr, x.giv].filter(Boolean).join(", ");
 };
-const isEditor = w => /\(a cura di\)/.test(w.author || "");
+const isEditor = w => /\(eds?\.\)/.test(w.author || "");
 const hasEtAl = w => /\bet al\.?/.test(w.author || "");
 const bibtexEsc = t => String(t ?? "").replace(/([&%$#_])/g, "\\$1");
 
@@ -70,11 +70,11 @@ function bibtex(w) {
 
 function citation(w) {
   const b = w.bib || {};
-  const au = authorNames(w).join(", ").replace(/, ([^,]+)$/, " & $1") + (hasEtAl(w) ? " et al." : "") + (isEditor(w) ? " (a cura di)" : "");
+  const au = authorNames(w).join(", ").replace(/, ([^,]+)$/, " & $1") + (hasEtAl(w) ? " et al." : "") + (isEditor(w) ? (/\(eds\./.test(w.author) ? " (eds.)" : " (ed.)") : "");
   let v = "";
   if (b.t === "article") v = `${b.cont}${b.vol ? ", " + b.vol : ""}${b.iss ? "(" + b.iss + ")" : ""}${b.pp ? ", " + b.pp : ""}`;
   else if (b.t === "incollection" || b.t === "inproceedings")
-    v = `In ${b.ed ? b.ed + " (a cura di), " : ""}${b.cont}${b.pp ? " (pp. " + b.pp + ")" : ""}${b.pub ? ". " + b.pub : ""}`;
+    v = `In ${b.ed ? b.ed + (/ and /.test(b.ed) ? " (eds.), " : " (ed.), ") : ""}${b.cont}${b.pp ? " (pp. " + b.pp + ")" : ""}${b.pub ? ". " + b.pub : ""}`;
   else if (b.t === "book") v = b.pub || w.source || "";
   else v = b.note || w.source || "";
   const t = /[.?!]$/.test(w.title) ? w.title : w.title + ".";
@@ -83,19 +83,19 @@ function citation(w) {
 
 async function copyText(text, btn) {
   const old = btn.textContent;
-  try { await navigator.clipboard.writeText(text); btn.textContent = "Copiato!"; }
-  catch { prompt("Copia il testo:", text); }
+  try { await navigator.clipboard.writeText(text); btn.textContent = "Copied!"; }
+  catch { prompt("Copy the text:", text); }
   setTimeout(() => { btn.textContent = old; }, 1500);
 }
 
 const short = w => {
   const n = authorNames(w).map(x => x.replace(/\s+Jr\.?$/, "").split(" ").pop());
-  const who = !n.length ? "Nota" : n.length === 1 ? (/et al\.?/.test(w.author) ? n[0] + " et al." : n[0]) : n.length === 2 ? n.join(" & ") : n[0] + " et al.";
-  return `${who} ${w.year < 0 ? -w.year + " a.C." : w.year}`;
+  const who = !n.length ? "Note" : n.length === 1 ? (/et al\.?/.test(w.author) ? n[0] + " et al." : n[0]) : n.length === 2 ? n.join(" & ") : n[0] + " et al.";
+  return `${who} ${w.year < 0 ? -w.year + " BCE" : w.year}`;
 };
 
 const authorNames = w => w.type === "nota" || !w.author ? [] :
-  w.author.replace(/\(a cura di\)/g, "").replace(/\s+et al\.?/g, "")
+  w.author.replace(/\(eds?\.\)/g, "").replace(/\s+et al\.?/g, "")
     .split(/\s*(?:,|&)\s*/).map(x => x.trim()).filter(Boolean);
 const surname = n => n.replace(/\s+Jr\.?$/, "").split(/\s+/).pop();
 
@@ -109,16 +109,16 @@ function relations(id) {
   return { out, inc };
 }
 
-// ---------- filtri ----------
+// ---------- filters ----------
 function renderFilters() {
   const tags = tagList();
   if (active && !tags.includes(active)) active = null;
-  filters.innerHTML = [`<button class="chip${!active ? " on" : ""}" data-tag="">Tutti</button>`,
+  filters.innerHTML = [`<button class="chip${!active ? " on" : ""}" data-tag="">All</button>`,
     ...tags.map(t => `<button class="chip${t === active ? " on" : ""}" style="--c:${color(t)}" data-tag="${esc(t)}">${esc(t)}</button>`)
   ].join("");
   renderSelects();
   const cur = areaSel.value;
-  areaSel.innerHTML = tags.map(t => `<option>${esc(t)}</option>`).join("") + `<option value="__new">Altra area…</option>`;
+  areaSel.innerHTML = tags.map(t => `<option>${esc(t)}</option>`).join("") + `<option value="__new">Other area…</option>`;
   if (cur) areaSel.value = cur;
 }
 
@@ -128,13 +128,13 @@ function renderSelects() {
     if (w.theory) th[w.theory] = (th[w.theory] || 0) + 1;
     authorNames(w).forEach(n => au[n] = (au[n] || 0) + 1);
   });
-  const ths = Object.keys(th).sort((a, b) => a.localeCompare(b, "it"));
-  const aus = Object.keys(au).sort((a, b) => surname(a).localeCompare(surname(b), "it") || a.localeCompare(b, "it"));
+  const ths = Object.keys(th).sort((a, b) => a.localeCompare(b, "en"));
+  const aus = Object.keys(au).sort((a, b) => surname(a).localeCompare(surname(b), "en") || a.localeCompare(b, "en"));
   if (activeTheory && !th[activeTheory]) activeTheory = "";
   if (activeAuthor && !au[activeAuthor]) activeAuthor = "";
-  theorySel.innerHTML = `<option value="">Tutte le teorie</option>` +
+  theorySel.innerHTML = `<option value="">All theories</option>` +
     ths.map(t => `<option value="${esc(t)}">${esc(t)} (${th[t]})</option>`).join("");
-  authorSel.innerHTML = `<option value="">Tutti gli autori</option>` +
+  authorSel.innerHTML = `<option value="">All authors</option>` +
     aus.map(n => `<option value="${esc(n)}">${esc(n)} (${au[n]})</option>`).join("");
   theorySel.value = activeTheory;
   authorSel.value = activeAuthor;
@@ -163,14 +163,14 @@ function render(keepScroll) {
     return `
     <li class="item${isNote ? " note" : ""}" data-id="${esc(w.id)}" style="--c:${color(w.tags[0])}">
       <article class="card" tabindex="0">
-        ${w.local ? `<button class="del" data-id="${esc(w.id)}" title="Elimina" aria-label="Elimina">×</button>` : ""}
-        <p class="author">${isNote ? "Nota" : esc(w.author)}${personal[w.id]?.status ? ` <span class="st st-${esc(personal[w.id].status)}">${STATUS[personal[w.id].status] || ""}</span>` : ""}${personal[w.id]?.note ? ' <span class="st st-nota" title="Hai una nota personale">✎</span>' : ""}${w.local ? ' <span class="mine">tuo</span>' : ""}</p>
+        ${w.local ? `<button class="del" data-id="${esc(w.id)}" title="Delete" aria-label="Delete">×</button>` : ""}
+        <p class="author">${isNote ? "Note" : esc(w.author)}${personal[w.id]?.status ? ` <span class="st st-${esc(personal[w.id].status)}">${STATUS[personal[w.id].status] || ""}</span>` : ""}${personal[w.id]?.note ? ' <span class="st st-nota" title="You have a personal note">✎</span>' : ""}${w.local ? ' <span class="mine">yours</span>' : ""}</p>
         ${w.theory ? `<p class="theory" style="--t:${color(w.tags[0])}">◆ ${esc(w.theory)}</p>` : ""}
         <h2>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(w.title)}</a>` : esc(w.title)}</h2>
         ${isNote && w.author ? `<p class="source">${esc(w.author)}</p>` : ""}
         ${w.source ? `<p class="source">${esc(w.source)}</p>` : ""}
         <p>${esc(w.summary)}</p>
-        <p class="tags">${w.tags.map(t => `<span style="--t:${color(t)}">${esc(t)}</span>`).join("")}${nrel ? `<span class="nrel" style="--t:var(--ink)" title="Collegamenti con altre opere">⇄ ${nrel}</span>` : ""}</p>
+        <p class="tags">${w.tags.map(t => `<span style="--t:${color(t)}">${esc(t)}</span>`).join("")}${nrel ? `<span class="nrel" style="--t:var(--ink)" title="Links to other works">⇄ ${nrel}</span>` : ""}</p>
       </article>
       <div class="dot"><span class="year">${esc(w.label || w.year)}</span></div>
     </li>`;
@@ -211,7 +211,7 @@ function renderPanel(r, visible) {
   const me = byId(selected);
   const p = personal[selected] || {};
   const row = (x, label) => `<button class="pl" data-go="${esc(x.w.id)}" style="--rc:${REL[x.type]?.c || "#999"}">
-      <b>${label}</b> ${esc(short(x.w))} <span>${esc(x.w.title.length > 60 ? x.w.title.slice(0, 58) + "…" : x.w.title)}</span>${visible.has(x.w.id) ? "" : " <i>(filtrata)</i>"}</button>`;
+      <b>${label}</b> ${esc(short(x.w))} <span>${esc(x.w.title.length > 60 ? x.w.title.slice(0, 58) + "…" : x.w.title)}</span>${visible.has(x.w.id) ? "" : " <i>(filtered out)</i>"}</button>`;
   const lines = [
     ...r.out.map(x => row(x, "→ " + REL[x.type].fwd)),
     ...r.inc.map(x => row(x, "← " + REL[x.type].back))
@@ -220,29 +220,29 @@ function renderPanel(r, visible) {
   panel.hidden = false;
   panel.innerHTML = `
     <div class="ph"><strong>${esc(short(me))}</strong> · ${esc(me.title)}
-      <button class="pc" aria-label="Chiudi">×</button></div>
+      <button class="pc" aria-label="Close">×</button></div>
     <div class="pgrid">
       <div>
-        <h3>Citazione</h3>
+        <h3>Citation</h3>
         <p class="cite">${esc(citation(me))}</p>
         <div class="pbtns">
-          <button data-act="cite">Copia citazione</button>
-          <button data-act="bib">Copia BibTeX</button>
-          ${url ? `<a class="btnlink" href="${esc(url)}" target="_blank" rel="noopener">Apri DOI ↗</a>` : ""}
+          <button data-act="cite">Copy citation</button>
+          <button data-act="bib">Copy BibTeX</button>
+          ${url ? `<a class="btnlink" href="${esc(url)}" target="_blank" rel="noopener">Open DOI ↗</a>` : ""}
         </div>
       </div>
       <div>
-        <h3>Le tue note <span class="muted">(solo in questo browser)</span></h3>
-        <select id="p-status" aria-label="Stato di lettura">
-          <option value="">Stato di lettura…</option>
+        <h3>Your notes <span class="muted">(this browser only)</span></h3>
+        <select id="p-status" aria-label="Reading status">
+          <option value="">Reading status…</option>
           ${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${p.status === k ? " selected" : ""}>${v}</option>`).join("")}
         </select>
-        <textarea id="p-note" rows="3" placeholder="Appunti personali su questo lavoro…">${esc(p.note || "")}</textarea>
+        <textarea id="p-note" rows="3" placeholder="Personal notes on this work…">${esc(p.note || "")}</textarea>
       </div>
     </div>
-    <h3>Collegamenti</h3>
+    <h3>Links</h3>
     ${lines.length ? `<div class="plist">${lines.join("")}</div>` :
-      `<p class="muted">Nessun collegamento registrato per questa voce.</p>`}
+      `<p class="muted">No links recorded for this entry.</p>`}
     <p class="legend">${Object.values(REL).map(x => `<span><i style="background:${x.c}"></i>${x.fwd}</span>`).join("")}</p>`;
 }
 
@@ -279,7 +279,7 @@ function drawLinks(r) {
 tl.addEventListener("click", e => {
   const d = e.target.closest(".del");
   if (d) {
-    if (!confirm("Eliminare questa voce?")) return;
+    if (!confirm("Delete this entry?")) return;
     local = local.filter(x => x.id !== d.dataset.id);
     if (selected === d.dataset.id) selected = null;
     save(); renderFilters(); render(true); updateCount();
@@ -338,7 +338,7 @@ const unpos = p => {
 };
 function renderMini(list) {
   const shown = new Set(list.map(w => w.id));
-  const ticks = [[-335, "IV a.C."], [1725, "1725"], [1900, "1900"], [1950, "1950"], [2000, "2000"]];
+  const ticks = [[-335, "4th c. BCE"], [1725, "1725"], [1900, "1900"], [1950, "1950"], [2000, "2000"]];
   mini.innerHTML = `<div class="mrail"></div>` +
     ticks.map(([y, t]) => `<span class="mtick" style="left:${pos(y) * 100}%">${t}</span>`).join("") +
     all().map(w => `<i class="md${shown.has(w.id) ? "" : " off"}" data-id="${esc(w.id)}" data-year="${w.year}" title="${esc(short(w))}" style="left:${pos(w.year) * 100}%;background:${color(w.tags[0])}"></i>`).join("") +
@@ -396,9 +396,9 @@ areaSel.addEventListener("change", () => { newArea.hidden = areaSel.value !== "_
 const typeSel = $("f-type");
 typeSel.addEventListener("change", () => {
   const note = typeSel.value === "nota";
-  $("l-author").firstChild.textContent = note ? "Riferimento (opz.) " : "Autore ";
+  $("l-author").firstChild.textContent = note ? "Reference (opt.) " : "Author ";
   $("f-author").required = !note;
-  $("l-summary").firstChild.textContent = note ? "Testo della nota " : "Riassunto ";
+  $("l-summary").firstChild.textContent = note ? "Note text " : "Summary ";
 });
 form.addEventListener("submit", e => {
   e.preventDefault();
@@ -406,10 +406,10 @@ form.addEventListener("submit", e => {
   const year = parseInt(v("f-year"), 10);
   if (Number.isNaN(year)) return;
   let area = areaSel.value === "__new" ? v("f-newarea") : areaSel.value;
-  if (!area) area = "Varie";
+  if (!area) area = "Misc";
   local.push({
     id: "l" + Date.now(), local: true, type: v("f-type"), year,
-    label: year < 0 ? `${-year} a.C.` : "",
+    label: year < 0 ? `${-year} BCE` : "",
     author: v("f-author"), title: v("f-title"), source: v("f-source"),
     summary: v("f-summary"), tags: [area], link: safeUrl(v("f-link")),
     ...(v("f-theory") ? { theory: v("f-theory") } : {})
@@ -423,14 +423,14 @@ form.addEventListener("submit", e => {
 // ---------- esporta ----------
 const exportBtn = $("export");
 function updateCount() {
-  $("count").textContent = local.length ? `${local.length} voci tue` : "nessuna voce tua";
+  $("count").textContent = local.length ? `${local.length} of your entries` : "no entries of your own";
   exportBtn.disabled = !local.length;
 }
 exportBtn.addEventListener("click", async () => {
   const js = local.map(({ local: _l, ...w }) => "  " + JSON.stringify(w) + ",").join("\n");
-  try { await navigator.clipboard.writeText(js); exportBtn.textContent = "Copiato!"; }
-  catch { prompt("Copia queste righe in data.js:", js); }
-  setTimeout(() => exportBtn.textContent = "Copia per data.js", 1800);
+  try { await navigator.clipboard.writeText(js); exportBtn.textContent = "Copied!"; }
+  catch { prompt("Copy these lines into data.js:", js); }
+  setTimeout(() => exportBtn.textContent = "Copy for data.js", 1800);
 });
 
 // ---------- dati: backup, import, BibTeX ----------
@@ -443,7 +443,7 @@ $("bibAll").addEventListener("click", () => {
   const q = search.value.trim().toLowerCase();
   const list = all().filter(w => matches(w, q) && w.type !== "nota");
   download("metaphor-theory.bib", list.map(bibtex).join("\n\n") + "\n", "text/plain");
-  $("bibCount").textContent = `${list.length} voci esportate`;
+  $("bibCount").textContent = `${list.length} entries exported`;
 });
 $("backup").addEventListener("click", () => {
   download("metaphor-theory-backup.json", JSON.stringify({ v: 1, local, personal }, null, 1), "application/json");
@@ -454,7 +454,7 @@ const cleanEntry = x => {
   const tags = x.tags.map(str).filter(Boolean).slice(0, 4);
   return { id: str(x.id) || "l" + Date.now() + Math.random().toString(36).slice(2, 6), local: true,
     type: x.type === "nota" ? "nota" : "paper", year: +x.year, label: str(x.label), author: str(x.author), title: str(x.title),
-    source: str(x.source), summary: str(x.summary), tags: tags.length ? tags : ["Varie"],
+    source: str(x.source), summary: str(x.summary), tags: tags.length ? tags : ["Misc"],
     link: safeUrl(str(x.link)), ...(x.theory ? { theory: str(x.theory) } : {}) };
 };
 $("restore").addEventListener("change", async e => {
@@ -473,8 +473,8 @@ $("restore").addEventListener("change", async e => {
       if (e.status || e.note) personal[k] = e;
     });
     save(); savePersonal(); renderFilters(); render(true); updateCount();
-    alert(`Importate ${n} voci nuove e le note personali.`);
-  } catch { alert("File non valido."); }
+    alert(`Imported ${n} new entries and your personal notes.`);
+  } catch { alert("Invalid file."); }
 });
 
 // ---------- proposta al repository (issue GitHub precompilata) ----------
@@ -482,13 +482,13 @@ $("propose").addEventListener("click", () => {
   if (!form.reportValidity()) return;
   const v = id => $(id).value.trim();
   const year = parseInt(v("f-year"), 10);
-  const area = areaSel.value === "__new" ? (v("f-newarea") || "Varie") : areaSel.value;
+  const area = areaSel.value === "__new" ? (v("f-newarea") || "Misc") : areaSel.value;
   const entry = { year, author: v("f-author"), title: v("f-title"), source: v("f-source"),
     ...(v("f-theory") ? { theory: v("f-theory") } : {}), tags: [area], summary: v("f-summary"), link: safeUrl(v("f-link")) };
   if (v("f-type") === "nota") entry.type = "nota";
-  const body = "Proposta di nuova voce per la timeline (da incollare in `data.js`):\n\n```js\n  " + JSON.stringify(entry) + ",\n```\n";
+  const body = "Proposed new entry for the timeline (to paste into `data.js`):\n\n```js\n  " + JSON.stringify(entry) + ",\n```\n";
   const url = "https://github.com/simo-mazzoli/metaphor-theory/issues/new?title=" +
-    encodeURIComponent("Nuova voce: " + entry.title.slice(0, 80)) + "&body=" + encodeURIComponent(body);
+    encodeURIComponent("New entry: " + entry.title.slice(0, 80)) + "&body=" + encodeURIComponent(body);
   window.open(url, "_blank", "noopener");
 });
 

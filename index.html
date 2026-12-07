@@ -1,109 +1,109 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Teoria della metafora · Timeline</title>
+  <title>Metaphor Theory · Timeline</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="hero">
     <p class="eyebrow">Metaphor Theory</p>
-    <h1>Teoria della metafora</h1>
-    <p class="lead">Una timeline dei lavori che hanno fatto la storia degli studi sulla metafora.</p>
+    <h1>Theory of metaphor</h1>
+    <p class="lead">A timeline of the works that shaped the study of metaphor, and a tree of the claims they support and contest.</p>
   </header>
 
-  <nav class="tabs" role="tablist" aria-label="Vista">
+  <nav class="tabs" role="tablist" aria-label="View">
     <button id="tab-timeline" class="on" role="tab" aria-selected="true">Timeline</button>
-    <button id="tab-tree" role="tab" aria-selected="false">Albero teorico</button>
+    <button id="tab-tree" role="tab" aria-selected="false">Theory tree</button>
   </nav>
 
-  <section id="treeView" class="treeview" aria-label="Albero teorico">
-    <p class="treeintro">Tre livelli, da sinistra a destra: <b>correnti</b> → <b>studi</b> → <b>proposizioni</b>. Clicca un elemento per vedere solo ciò che gli è collegato: <span class="k-sup">sostiene</span> · <span class="k-att">contesta</span> · <span class="k-qual">sfuma / discute</span>. Il cerchio di una proposizione è <span class="k-sup">verde</span> se nessuno studio registrato la contesta, <span class="k-att">rosso</span> se è contestata.</p>
+  <section id="treeView" class="treeview" aria-label="Theory tree">
+    <p class="treeintro">Three levels, left to right: <b>currents</b> → <b>studies</b> → <b>propositions</b>. Click an item to see only what is connected to it: <span class="k-sup">supports</span> · <span class="k-att">contests</span> · <span class="k-qual">qualifies / discusses</span>. Selecting a proposition shows its arguments, objections and the evidence from each study. A proposition circle is <span class="k-sup">green</span> if no recorded study contests it, <span class="k-att">red</span> if it is contested.</p>
     <div class="ttools">
-      <input id="tsearch" type="search" placeholder="Cerca in studi e proposizioni…" aria-label="Cerca nell'albero">
-      <label class="tall"><input id="tall" type="checkbox"> Mostra anche gli elementi non collegati</label>
-      <button id="treset" type="button" class="reset" hidden>Azzera selezione</button>
+      <input id="tsearch" type="search" placeholder="Search studies and propositions…" aria-label="Search the tree">
+      <label class="tall"><input id="tall" type="checkbox"> Also show unconnected items</label>
+      <button id="treset" type="button" class="reset" hidden>Clear selection</button>
     </div>
     <div class="tcols" id="tcols">
       <svg id="tlines" class="tlines" aria-hidden="true"></svg>
-      <div class="tcol" id="colC"><h3>Correnti</h3><div id="listC" class="listc"></div></div>
-      <div class="tcol" id="colW"><h3>Studi</h3><div id="listW"></div></div>
-      <div class="tcol" id="colP"><h3>Proposizioni</h3><div id="listP"></div></div>
+      <div class="tcol" id="colC"><h3>Currents</h3><div id="listC" class="listc"></div></div>
+      <div class="tcol" id="colW"><h3>Studies</h3><div id="listW"></div></div>
+      <div class="tcol" id="colP"><h3>Propositions</h3><div id="listP"></div></div>
     </div>
     <section id="treePanel" class="panel"></section>
   </section>
 
   <div class="controls">
-    <input id="search" type="search" placeholder="Cerca autore o titolo…" aria-label="Cerca">
-    <div id="filters" class="chips" role="group" aria-label="Filtra per area"></div>
+    <input id="search" type="search" placeholder="Search author or title…" aria-label="Search">
+    <div id="filters" class="chips" role="group" aria-label="Filter by area"></div>
     <div class="selects">
-      <select id="theorySel" aria-label="Filtra per teoria"></select>
-      <select id="authorSel" aria-label="Filtra per autore"></select>
-      <select id="statusSel" aria-label="Filtra per stato di lettura">
-        <option value="">Tutti gli stati</option>
-        <option value="da-leggere">Da leggere</option>
-        <option value="in-lettura">In lettura</option>
-        <option value="letto">Letto</option>
+      <select id="theorySel" aria-label="Filter by theory"></select>
+      <select id="authorSel" aria-label="Filter by author"></select>
+      <select id="statusSel" aria-label="Filter by reading status">
+        <option value="">All statuses</option>
+        <option value="da-leggere">To read</option>
+        <option value="in-lettura">Reading</option>
+        <option value="letto">Read</option>
       </select>
-      <button id="reset" type="button" class="reset" hidden>Azzera filtri</button>
+      <button id="reset" type="button" class="reset" hidden>Clear filters</button>
     </div>
     <div class="nav">
-      <button id="prev" aria-label="Indietro">←</button>
-      <button id="next" aria-label="Avanti">→</button>
+      <button id="prev" aria-label="Back">←</button>
+      <button id="next" aria-label="Forward">→</button>
     </div>
   </div>
 
   <details id="addPanel" class="add">
-    <summary>＋ Aggiungi un paper o una nota</summary>
+    <summary>＋ Add a paper or a note</summary>
     <form id="addForm" autocomplete="off">
-      <label>Tipo
-        <select id="f-type"><option value="paper">Paper / libro</option><option value="nota">Nota</option></select>
+      <label>Type
+        <select id="f-type"><option value="paper">Paper / book</option><option value="nota">Note</option></select>
       </label>
-      <label>Anno <input id="f-year" type="number" required placeholder="es. 1980 (negativo per a.C.)"></label>
-      <label id="l-author">Autore <input id="f-author" required placeholder="Cognome, Nome"></label>
-      <label class="wide">Titolo <input id="f-title" required></label>
-      <label class="wide">Fonte (opz.) <input id="f-source" placeholder="rivista, editore, volume…"></label>
+      <label>Year <input id="f-year" type="number" required placeholder="e.g. 1980 (negative for BCE)"></label>
+      <label id="l-author">Author <input id="f-author" required placeholder="First Last"></label>
+      <label class="wide">Title <input id="f-title" required></label>
+      <label class="wide">Source (opt.) <input id="f-source" placeholder="journal, publisher, volume…"></label>
       <label>Area
         <select id="f-area"></select>
-        <input id="f-newarea" hidden placeholder="Nome della nuova area">
+        <input id="f-newarea" hidden placeholder="Name of the new area">
       </label>
-      <label>Teoria (opz.) <input id="f-theory" list="theoryList" placeholder="es. Relevance Theory"><datalist id="theoryList"></datalist></label>
-      <label>Link (opz.) <input id="f-link" type="url" placeholder="https://…"></label>
-      <label class="wide" id="l-summary">Riassunto <textarea id="f-summary" rows="3"></textarea></label>
+      <label>Theory (opt.) <input id="f-theory" list="theoryList" placeholder="e.g. Relevance Theory"><datalist id="theoryList"></datalist></label>
+      <label>Link (opt.) <input id="f-link" type="url" placeholder="https://…"></label>
+      <label class="wide" id="l-summary">Summary <textarea id="f-summary" rows="3"></textarea></label>
       <div class="wide actions">
-        <button type="submit" class="primary">Aggiungi alla timeline</button>
-        <button type="button" id="propose" class="ghost2" title="Apre una issue GitHub precompilata">Proponi al repository ↗</button>
-        <span class="muted">Le voci restano salvate in questo browser (<span id="count"></span>).</span>
-        <button type="button" id="export" class="ghost">Copia per data.js</button>
+        <button type="submit" class="primary">Add to timeline</button>
+        <button type="button" id="propose" class="ghost2" title="Opens a pre-filled GitHub issue">Propose to the repository ↗</button>
+        <span class="muted">Entries stay saved in this browser (<span id="count"></span>).</span>
+        <button type="button" id="export" class="ghost">Copy for data.js</button>
       </div>
     </form>
   </details>
 
   <details id="dataPanel" class="add">
-    <summary>Dati: BibTeX, backup e ripristino</summary>
+    <summary>Data: BibTeX, backup and restore</summary>
     <div class="datarow">
-      <button id="bibAll" type="button">Esporta BibTeX (voci filtrate)</button>
+      <button id="bibAll" type="button">Export BibTeX (filtered entries)</button>
       <span id="bibCount" class="muted"></span>
-      <button id="backup" type="button">Scarica backup (voci e note tue)</button>
-      <label class="filebtn">Ripristina da backup <input id="restore" type="file" accept="application/json" hidden></label>
+      <button id="backup" type="button">Download backup (your entries and notes)</button>
+      <label class="filebtn">Restore from backup <input id="restore" type="file" accept="application/json" hidden></label>
     </div>
-    <p class="muted">Per usare note e voci su un altro dispositivo: scarica il backup qui e ripristinalo lì. Nulla viene inviato a un server.</p>
+    <p class="muted">To use your notes and entries on another device: download the backup here and restore it there. Nothing is sent to a server.</p>
   </details>
 
   <div class="minimap-wrap">
-    <div id="minimap" class="minimap" aria-label="Minimappa temporale proporzionale"></div>
-    <p class="minimap-note">Minimappa in scala temporale (compressa prima del 1900) · clicca o trascina per saltare</p>
+    <div id="minimap" class="minimap" aria-label="Proportional time minimap"></div>
+    <p class="minimap-note">Minimap on a time scale (compressed before 1900) · click or drag to jump</p>
   </div>
 
-  <div id="scroller" class="scroller" tabindex="0" aria-label="Timeline scorrevole">
+  <div id="scroller" class="scroller" tabindex="0" aria-label="Scrollable timeline">
     <ol id="timeline" class="timeline"><svg id="links" class="links" aria-hidden="true"></svg></ol>
   </div>
   <section id="panel" class="panel" hidden aria-live="polite"></section>
-  <p class="hint">Trascina, usa le frecce, i pulsanti o Maiusc + rotella per scorrere · clicca una card per vedere i collegamenti con le altre opere.</p>
-  <p id="empty" class="empty" hidden>Nessun lavoro corrisponde alla ricerca.</p>
+  <p class="hint">Drag, use the arrows, the buttons or Shift + wheel to scroll · click a card to see its links with other works.</p>
+  <p id="empty" class="empty" hidden>No work matches the search.</p>
 
-  <footer><p>Sito in costruzione · dati bibliografici verificati su Crossref dove è presente il link</p></footer>
+  <footer><p>Work in progress · bibliographic data verified on Crossref wherever a link is present · propositions, stances, arguments and evidence notes are an interpretive reading to be checked against the sources</p></footer>
 
   <script src="data.js"></script>
   <script src="treedata.js"></script>
