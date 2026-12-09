@@ -180,7 +180,7 @@ function renderGroups() {
 
 // ---------- timeline: vertical, winding line ----------
 const BAND = 112, PAD = 62;       // BAND = distance between two rows (= 2 x U-turn radius)
-let dirty = false, hovered = null, lastW = 0;
+let dirty = false, hovered = null, lastW = 0, hoverT = 0;
 
 // Boustrophedon: left→right, U-turn, right→left, U-turn… ; badges alternate above/below the line.
 function geometry(n) {
@@ -207,7 +207,7 @@ function geometry(n) {
       d += `L${xe.toFixed(1)} ${y}A${R} ${R} 0 0 ${dir > 0 ? 1 : 0} ${xe.toFixed(1)} ${y + BAND}`;
     }
   }
-  return { W, H, pos, bw: Math.round(2 * cw - 12), d };
+  return { W, H, pos, bw: Math.round(2 * cw - 34), d };
 }
 
 function render() {
@@ -253,10 +253,12 @@ function setHover(it) {
 tl.addEventListener("pointerover", e => {
   if (e.pointerType === "touch") return;
   const it = e.target.closest && e.target.closest(".vi");
+  clearTimeout(hoverT);
   if (it === hovered) return;
-  hovered = it; setHover(it);
+  if (it) { hovered = it; setHover(it); }
+  else hoverT = setTimeout(() => { hovered = null; setHover(null); }, 90);   // small grace so crossing a gap doesn't flash
 });
-tl.addEventListener("pointerleave", () => { hovered = null; setHover(null); });
+tl.addEventListener("pointerleave", () => { clearTimeout(hoverT); hovered = null; setHover(null); });
 
 // ---------- popup with the work's details ----------
 function select(id) { selected = id; applySelection(); }
