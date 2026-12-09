@@ -504,3 +504,15 @@ html[data-theme=dark] .vtl .links path{stroke-opacity:.3}
   background:linear-gradient(135deg,rgba(255,140,110,.28),rgba(154,140,255,.28));transition:transform .2s}
 .logo:hover{transform:rotate(-12deg) scale(1.08)}
 .crab{font-size:1em}
+
+/* ===== Filters follow the scroll ===== */
+#ctrlSpacer{height:0}
+body.view-tree #ctrlSpacer{display:none}
+body.scrolled .controls{position:fixed;left:0;right:0;top:4.2rem;z-index:50;margin:0;padding-top:.55rem;padding-bottom:.55rem;
+  max-height:calc(100dvh - 5rem);overflow:auto;background:rgba(244,241,236,.94);border-bottom:1px solid var(--glass-b);box-shadow:0 12px 30px -18px rgba(30,20,80,.4)}
+html[data-theme=dark] body.scrolled .controls{background:rgba(13,14,21,.94);box-shadow:0 12px 30px -18px rgba(0,0,0,.8)}
+body.scrolled:not(.filters-open) .controls .chips,
+body.scrolled:not(.filters-open) .controls .selects{display:none}
+body.scrolled #filtersBtn{display:inline-flex}
+body.view-tree #filtersBtn{display:none!important}
+body.scrolled #search{flex:0 1 22rem}
