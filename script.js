@@ -179,17 +179,35 @@ function renderGroups() {
 }
 
 // ---------- timeline: vertical, winding line ----------
-const ROW = 46, PAD = 34;
+const BAND = 112, PAD = 62;       // BAND = distance between two rows (= 2 x U-turn radius)
 let dirty = false, hovered = null, lastW = 0;
 
+// Boustrophedon: left→right, U-turn, right→left, U-turn… ; badges alternate above/below the line.
 function geometry(n) {
-  const W = Math.max(280, tl.clientWidth || 800), narrow = W < 640;
-  const cx = narrow ? 30 : W / 2, amp = narrow ? 14 : Math.min(170, W * 0.17), period = narrow ? 380 : 620;
-  const H = PAD * 2 + Math.max(n - 1, 0) * ROW;
-  const xAt = y => cx + amp * Math.sin(2 * Math.PI * y / period + 0.5);
-  let d = "";
-  for (let y = 0; y <= H; y += 4) d += (y ? "L" : "M") + xAt(y).toFixed(1) + " " + y;
-  return { W, H, narrow, cx, xAt, d };
+  const W = Math.max(280, tl.clientWidth || 800);
+  const target = W < 640 ? 66 : W < 900 ? 86 : 100;
+  const perRow = Math.max(2, Math.floor((W + 4) / target) - 1);
+  const cw = (W + 4) / (perRow + 1);              // column pitch
+  const xL = cw - 2, xR = W - cw + 2, R = BAND / 2;
+  const rows = Math.max(1, Math.ceil(n / perRow));
+  const H = PAD * 2 + (rows - 1) * BAND;
+  const pos = i => {
+    const r = Math.floor(i / perRow), k = i % perRow, dir = r % 2 ? -1 : 1;
+    return { x: dir > 0 ? xL + k * cw : xR - k * cw, y: PAD + r * BAND, r };
+  };
+  let d = `M${xL.toFixed(1)} ${PAD}`;
+  for (let r = 0; r < rows; r++) {
+    const y = PAD + r * BAND, dir = r % 2 ? -1 : 1, last = r === rows - 1;
+    if (last) {
+      const cnt = n - r * perRow || perRow;
+      const xe = dir > 0 ? xL + (cnt - 1) * cw : xR - (cnt - 1) * cw;
+      d += `L${xe.toFixed(1)} ${y}`;
+    } else {
+      const xe = dir > 0 ? xR : xL;
+      d += `L${xe.toFixed(1)} ${y}A${R} ${R} 0 0 ${dir > 0 ? 1 : 0} ${xe.toFixed(1)} ${y + BAND}`;
+    }
+  }
+  return { W, H, pos, bw: Math.round(2 * cw - 12), d };
 }
 
 function render() {
@@ -206,18 +224,16 @@ function render() {
   tl.querySelectorAll(".vi").forEach(n => n.remove());
   tl.classList.remove("focus");
   tl.insertAdjacentHTML("beforeend", list.map((w, i) => {
-    const y = PAD + i * ROW, x = g.xAt(y);
-    const side = g.narrow ? "r" : x < g.cx ? "l" : "r";
-    const mw = Math.max(120, Math.min(340, (side === "r" ? g.W - x : x) - 30));
+    const { x, y } = g.pos(i);
     const isNote = w.type === "nota";
     const who = isNote ? "Note" : short(w).replace(/\s+(\d+(\sBCE)?)$/, "");
     const st = personal[w.id]?.status;
     const mark = (st === "letto" ? "✓" : st === "in-lettura" ? "◐" : st === "da-leggere" ? "○" : "") + (personal[w.id]?.note ? "✎" : "");
-    return `<li class="vi ${side}${isNote ? " note" : ""}" data-id="${esc(w.id)}" style="--c:${color(w.tags[0])};top:${y}px;left:${x.toFixed(1)}px;--mw:${mw}px">
+    return `<li class="vi ${i % 2 ? "b" : "a"}${isNote ? " note" : ""}" data-id="${esc(w.id)}" style="--c:${color(w.tags[0])};top:${y}px;left:${x.toFixed(1)}px;--bw:${g.bw}px">
       <i class="vdot"></i>
       <button type="button" class="vb" title="${esc(short(w) + " — " + w.title)}">
-        <b class="vyr">${esc(w.label || w.year)}</b><span class="vau">${esc(who)}</span><span class="vt">${esc(w.title)}</span>
-        ${gOf(w.id).map(gr => `<em class="vg" style="--g:var(--c${gr.ci})" title="${esc(gr.name)}"></em>`).join("")}${mark ? `<em class="vs">${mark}</em>` : ""}
+        <span class="l1"><b class="vyr">${esc(w.label || w.year)}</b><span class="vau">${esc(who)}</span>${gOf(w.id).map(gr => `<em class="vg" style="--g:var(--c${gr.ci})" title="${esc(gr.name)}"></em>`).join("")}${mark ? `<em class="vs">${mark}</em>` : ""}</span>
+        <span class="vt">${esc(w.title)}</span>
       </button></li>`;
   }).join(""));
   empty.hidden = list.length > 0;

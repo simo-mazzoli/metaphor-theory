@@ -516,3 +516,19 @@ body.scrolled:not(.filters-open) .controls .selects{display:none}
 body.scrolled #filtersBtn{display:inline-flex}
 body.view-tree #filtersBtn{display:none!important}
 body.scrolled #search{flex:0 1 22rem}
+
+/* ===== Snake layout: two-line badges above/below a boustrophedon line ===== */
+.vb{left:calc(var(--bw) / -2);width:var(--bw);max-width:none;height:38px;flex-direction:column;align-items:flex-start;justify-content:center;gap:.12rem;
+  padding:0 .6rem;border-radius:12px;line-height:1.15;overflow:hidden;text-align:left}
+.vi.a .vb{top:-52px}
+.vi.b .vb{top:14px}
+.vi.l .vb{left:calc(var(--bw) / -2);right:auto}
+.vi::before{content:"";position:absolute;left:-.5px;width:1px;height:14px;background:var(--c);opacity:.55}
+.vi.a::before{top:-14px}
+.vi.b::before{top:0}
+.l1{display:flex;align-items:center;gap:.35rem;width:100%;min-width:0;white-space:nowrap}
+.l1 .vau{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.vt{display:block;width:100%;font-size:.68rem}
+.vtl-wrap{padding-left:clamp(.5rem,2vw,2rem);padding-right:clamp(.5rem,2vw,2rem)}
+@media(max-width:640px){.vb{font-size:.68rem;padding:0 .45rem;height:36px}.vt{font-size:.64rem}.vi.a .vb{top:-50px}}
+.vtl .links path{stroke-width:3.5}
