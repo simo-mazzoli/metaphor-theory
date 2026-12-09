@@ -203,16 +203,15 @@
     $("tab-timeline").setAttribute("aria-selected", v !== "tree");
     $("tab-tree").setAttribute("aria-selected", v === "tree");
     if (!keep) history.replaceState(null, "", v === "tree" ? "#tree" : location.pathname + location.search);
-    if (v !== "tree") { applySelection(); updateViewport(); }
+    if (v !== "tree") render();
     else requestAnimationFrame(drawLines);
   }
   function openInTimeline(id) {
     setView("timeline");
-    if (!document.querySelector(`.item[data-id="${CSS.escape(id)}"]`)) resetBtn.click();
+    if (!document.querySelector(`.vi[data-id="${CSS.escape(id)}"]`)) resetBtn.click();
     selected = id;
     applySelection();
     centerOn(id);
-    $("scroller").scrollIntoView({ block: "center", behavior: "smooth" });
   }
   $("tab-timeline").addEventListener("click", () => setView("timeline"));
   $("tab-tree").addEventListener("click", () => setView("tree"));

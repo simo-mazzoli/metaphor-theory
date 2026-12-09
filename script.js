@@ -6,9 +6,9 @@ try { local = JSON.parse(localStorage.getItem(STORE) || "[]"); } catch (e) { loc
 const $ = id => document.getElementById(id);
 const tl = $("timeline"), filters = $("filters"), search = $("search"), empty = $("empty");
 const scroller = $("scroller"), form = $("addForm"), areaSel = $("f-area");
-const statusSel = $("statusSel"), theorySel = $("theorySel"), authorSel = $("authorSel"), resetBtn = $("reset");
-const linksSvg = $("links"), panel = $("panel"), mini = $("minimap");
-let active = null, activeTheory = "", activeAuthor = "", activeStatus = "", selected = null;
+const statusSel = $("statusSel"), theorySel = $("theorySel"), authorSel = $("authorSel"), groupSel = $("groupSel"), resetBtn = $("reset");
+const linksSvg = $("links"), panel = $("panel");
+let active = null, activeTheory = "", activeAuthor = "", activeStatus = "", activeGroup = "", selected = null;
 
 const REL = {
   develops: { c: "#6c5ce7", fwd: "develops", back: "developed by" },
@@ -29,6 +29,17 @@ let personal = {};
 try { personal = JSON.parse(localStorage.getItem(PSTORE) || "{}") || {}; } catch (e) { personal = {}; }
 const savePersonal = () => localStorage.setItem(PSTORE, JSON.stringify(personal));
 const STATUS = { "da-leggere": "to read", "in-lettura": "reading", "letto": "read" };
+
+// ---- groups (user collections, stored in this browser) ----
+const GSTORE = "metaphor-theory-groups-v1";
+let G = { list: [], assign: {} };
+try {
+  const g = JSON.parse(localStorage.getItem(GSTORE) || "null");
+  if (g && Array.isArray(g.list)) G = { list: g.list, assign: g.assign && typeof g.assign === "object" ? g.assign : {} };
+} catch (e) {}
+const saveG = () => localStorage.setItem(GSTORE, JSON.stringify(G));
+const gOf = id => (G.assign[id] || []).map(gid => G.list.find(g => g.id === gid)).filter(Boolean);
+const ICON_X = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
 
 // ---- citazioni e BibTeX ----
 const MULTI = ["Beigman Klebanov", "Van Petten"];
@@ -117,6 +128,7 @@ function renderFilters() {
     ...tags.map(t => `<button class="chip${t === active ? " on" : ""}" style="--c:${color(t)}" data-tag="${esc(t)}">${esc(t)}</button>`)
   ].join("");
   renderSelects();
+  renderGroups();
   const cur = areaSel.value;
   areaSel.innerHTML = tags.map(t => `<option>${esc(t)}</option>`).join("") + `<option value="__new">Other area…</option>`;
   if (cur) areaSel.value = cur;
@@ -145,82 +157,135 @@ const matches = (w, q) =>
   (!active || w.tags.includes(active)) &&
   (!activeTheory || w.theory === activeTheory) &&
   (!activeAuthor || authorNames(w).includes(activeAuthor)) &&
+  (!activeGroup || (activeGroup === "__none" ? !gOf(w.id).length : (G.assign[w.id] || []).includes(activeGroup))) &&
   (!activeStatus || (personal[w.id]?.status || "") === activeStatus) &&
   (!q || (w.author + " " + w.title + " " + (w.summary || "")).toLowerCase().includes(q));
 
-// ---------- timeline ----------
-function render(keepScroll) {
+// ---------- groups: filter + manager ----------
+function renderGroups() {
+  const cnt = {};
+  const items = all();
+  items.forEach(w => (G.assign[w.id] || []).forEach(g => { cnt[g] = (cnt[g] || 0) + 1; }));
+  const none = items.filter(w => !(G.assign[w.id] || []).length).length;
+  if (activeGroup && activeGroup !== "__none" && !G.list.some(g => g.id === activeGroup)) activeGroup = "";
+  groupSel.innerHTML = `<option value="">All groups</option>` +
+    G.list.map(g => `<option value="${esc(g.id)}">${esc(g.name)} (${cnt[g.id] || 0})</option>`).join("") +
+    (G.list.length ? `<option value="__none">Not in any group (${none})</option>` : "");
+  groupSel.value = activeGroup;
+  $("groupMgr").innerHTML = G.list.length
+    ? G.list.map(g => `<div class="grow" style="--g:var(--c${g.ci})"><i></i><input data-gren="${esc(g.id)}" value="${esc(g.name)}" aria-label="Group name">
+        <span class="muted">${cnt[g.id] || 0}</span><button type="button" class="gdel" data-gdel="${esc(g.id)}" aria-label="Delete group">${ICON_X}</button></div>`).join("")
+    : `<p class="muted">No groups yet. Open a work and create one under “Groups”.</p>`;
+}
+
+// ---------- timeline: vertical, winding line ----------
+const ROW = 46, PAD = 34;
+let dirty = false, hovered = null, lastW = 0;
+
+function geometry(n) {
+  const W = Math.max(280, tl.clientWidth || 800), narrow = W < 640;
+  const cx = narrow ? 30 : W / 2, amp = narrow ? 14 : Math.min(170, W * 0.17), period = narrow ? 380 : 620;
+  const H = PAD * 2 + Math.max(n - 1, 0) * ROW;
+  const xAt = y => cx + amp * Math.sin(2 * Math.PI * y / period + 0.5);
+  let d = "";
+  for (let y = 0; y <= H; y += 4) d += (y ? "L" : "M") + xAt(y).toFixed(1) + " " + y;
+  return { W, H, narrow, cx, xAt, d };
+}
+
+function render() {
   const q = search.value.trim().toLowerCase();
-  const left = scroller.scrollLeft;
   const list = all().filter(w => matches(w, q));
   if (selected && !list.some(w => w.id === selected)) selected = null;
-  tl.querySelectorAll(".item").forEach(n => n.remove());
-  tl.insertAdjacentHTML("beforeend", list.map(w => {
-    const url = safeUrl(w.link);
+  const g = geometry(list.length);
+  lastW = tl.clientWidth;
+  hovered = null;
+  tl.style.height = g.H + "px";
+  linksSvg.setAttribute("width", g.W);
+  linksSvg.setAttribute("height", g.H);
+  linksSvg.innerHTML = `<path d="${g.d}"/>`;
+  tl.querySelectorAll(".vi").forEach(n => n.remove());
+  tl.classList.remove("focus");
+  tl.insertAdjacentHTML("beforeend", list.map((w, i) => {
+    const y = PAD + i * ROW, x = g.xAt(y);
+    const side = g.narrow ? "r" : x < g.cx ? "l" : "r";
+    const mw = Math.max(120, Math.min(340, (side === "r" ? g.W - x : x) - 30));
     const isNote = w.type === "nota";
-    const r = relations(w.id);
-    const nrel = r.out.length + r.inc.length;
-    return `
-    <li class="item${isNote ? " note" : ""}" data-id="${esc(w.id)}" style="--c:${color(w.tags[0])}">
-      <article class="card" tabindex="0">
-        ${w.local ? `<button class="del" data-id="${esc(w.id)}" title="Delete" aria-label="Delete">×</button>` : ""}
-        <p class="author">${isNote ? "Note" : esc(w.author)}${personal[w.id]?.status ? ` <span class="st st-${esc(personal[w.id].status)}">${STATUS[personal[w.id].status] || ""}</span>` : ""}${personal[w.id]?.note ? ' <span class="st st-nota" title="You have a personal note">✎</span>' : ""}${w.local ? ' <span class="mine">yours</span>' : ""}</p>
-        ${w.theory ? `<p class="theory" style="--t:${color(w.tags[0])}">◆ ${esc(w.theory)}</p>` : ""}
-        <h2>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(w.title)}</a>` : esc(w.title)}</h2>
-        ${isNote && w.author ? `<p class="source">${esc(w.author)}</p>` : ""}
-        ${w.source ? `<p class="source">${esc(w.source)}</p>` : ""}
-        <p>${esc(w.summary)}</p>
-        <p class="tags">${w.tags.map(t => `<span style="--t:${color(t)}">${esc(t)}</span>`).join("")}${nrel ? `<span class="nrel" style="--t:var(--ink)" title="Links to other works">⇄ ${nrel}</span>` : ""}</p>
-      </article>
-      <div class="dot"><span class="year">${esc(w.label || w.year)}</span></div>
-    </li>`;
+    const who = isNote ? "Note" : short(w).replace(/\s+(\d+(\sBCE)?)$/, "");
+    const st = personal[w.id]?.status;
+    const mark = (st === "letto" ? "✓" : st === "in-lettura" ? "◐" : st === "da-leggere" ? "○" : "") + (personal[w.id]?.note ? "✎" : "");
+    return `<li class="vi ${side}${isNote ? " note" : ""}" data-id="${esc(w.id)}" style="--c:${color(w.tags[0])};top:${y}px;left:${x.toFixed(1)}px;--mw:${mw}px">
+      <i class="vdot"></i>
+      <button type="button" class="vb" title="${esc(short(w) + " — " + w.title)}">
+        <b class="vyr">${esc(w.label || w.year)}</b><span class="vau">${esc(who)}</span><span class="vt">${esc(w.title)}</span>
+        ${gOf(w.id).map(gr => `<em class="vg" style="--g:var(--c${gr.ci})" title="${esc(gr.name)}"></em>`).join("")}${mark ? `<em class="vs">${mark}</em>` : ""}
+      </button></li>`;
   }).join(""));
   empty.hidden = list.length > 0;
-  resetBtn.hidden = !(active || activeTheory || activeAuthor || activeStatus || q);
-  scroller.scrollLeft = keepScroll ? left : 0;
-  renderMini(list);
+  resetBtn.hidden = !(active || activeTheory || activeAuthor || activeStatus || activeGroup || q);
   applySelection();
 }
 
-// ---------- selezione e frecce ----------
-function select(id, scrollTo) {
-  selected = selected === id && !scrollTo ? null : id;
-  applySelection();
-  if (selected && scrollTo) centerOn(selected);
+// hover: highlight related works
+function setHover(it) {
+  tl.querySelectorAll(".rel,.hov").forEach(n => n.classList.remove("rel", "hov"));
+  tl.classList.toggle("focus", !!it);
+  if (!it) return;
+  it.classList.add("hov");
+  const r = relations(it.dataset.id);
+  [...r.out, ...r.inc].forEach(x => tl.querySelector(`.vi[data-id="${CSS.escape(x.w.id)}"]`)?.classList.add("rel"));
 }
+tl.addEventListener("pointerover", e => {
+  if (e.pointerType === "touch") return;
+  const it = e.target.closest && e.target.closest(".vi");
+  if (it === hovered) return;
+  hovered = it; setHover(it);
+});
+tl.addEventListener("pointerleave", () => { hovered = null; setHover(null); });
+
+// ---------- popup with the work's details ----------
+function select(id) { selected = id; applySelection(); }
 function centerOn(id) {
-  const el = tl.querySelector(`.item[data-id="${CSS.escape(id)}"]`);
-  if (el) scroller.scrollTo({ left: el.offsetLeft - (scroller.clientWidth - el.offsetWidth) / 2, behavior: "smooth" });
+  const el = tl.querySelector(`.vi[data-id="${CSS.escape(id)}"]`);
+  if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - window.innerHeight / 2, behavior: "smooth" });
 }
+const visibleIds = () => new Set([...tl.querySelectorAll(".vi")].map(i => i.dataset.id));
 
 function applySelection() {
-  const items = [...tl.querySelectorAll(".item")];
-  items.forEach(i => i.classList.remove("sel", "rel"));
-  linksSvg.innerHTML = "";
-  tl.classList.toggle("focus", !!selected);
-  if (!selected) { panel.hidden = true; return; }
-  const r = relations(selected);
-  const visible = new Set(items.map(i => i.dataset.id));
-  items.find(i => i.dataset.id === selected)?.classList.add("sel");
-  [...r.out, ...r.inc].forEach(x => tl.querySelector(`.item[data-id="${CSS.escape(x.w.id)}"]`)?.classList.add("rel"));
-  renderPanel(r, visible);
-  requestAnimationFrame(() => drawLinks(r));
+  tl.querySelectorAll(".sel").forEach(n => n.classList.remove("sel"));
+  if (!selected) { if (panel.open) panel.close(); return; }
+  tl.querySelector(`.vi[data-id="${CSS.escape(selected)}"]`)?.classList.add("sel");
+  refreshPanel();
+  if (!panel.open) panel.showModal();
 }
+const refreshPanel = () => selected && renderPanel(relations(selected), visibleIds());
 
 function renderPanel(r, visible) {
   const me = byId(selected);
   const p = personal[selected] || {};
+  const isNote = me.type === "nota";
+  const url = safeUrl(me.link);
+  const mine = new Set(G.assign[selected] || []);
   const row = (x, label) => `<button class="pl" data-go="${esc(x.w.id)}" style="--rc:${REL[x.type]?.c || "#999"}">
       <b>${label}</b> ${esc(short(x.w))} <span>${esc(x.w.title.length > 60 ? x.w.title.slice(0, 58) + "…" : x.w.title)}</span>${visible.has(x.w.id) ? "" : " <i>(filtered out)</i>"}</button>`;
   const lines = [
     ...r.out.map(x => row(x, "→ " + REL[x.type].fwd)),
     ...r.inc.map(x => row(x, "← " + REL[x.type].back))
   ];
-  const url = safeUrl(me.link);
-  panel.hidden = false;
-  panel.innerHTML = `
-    <div class="ph"><strong>${esc(short(me))}</strong> · ${esc(me.title)}
-      <button class="pc" aria-label="Close">×</button></div>
+  const t = color(me.tags[0]);
+  panel.innerHTML = `<div class="dlg">
+    <button class="pc" aria-label="Close">${ICON_X}</button>
+    <p class="author">${isNote ? "Note" : esc(me.author)}${p.status ? ` <span class="st st-${esc(p.status)}">${STATUS[p.status] || ""}</span>` : ""}${me.local ? ' <span class="mine">yours</span>' : ""}</p>
+    ${me.theory ? `<p class="theory" style="--t:${t}">◆ ${esc(me.theory)}</p>` : ""}
+    <h2 class="dtitle" style="--t:${t}">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(me.title)}</a>` : esc(me.title)}</h2>
+    ${isNote && me.author ? `<p class="source">${esc(me.author)}</p>` : ""}
+    ${me.source ? `<p class="source">${esc(me.source)}</p>` : ""}
+    <p class="dsum">${esc(me.summary)}</p>
+    <p class="tags">${me.tags.map(x => `<span style="--t:${color(x)}">${esc(x)}</span>`).join("")}</p>
+
+    <h3>Groups</h3>
+    ${G.list.length ? `<div class="gchips">${G.list.map(g => `<label class="gchip" style="--g:var(--c${g.ci})"><input type="checkbox" data-grp="${esc(g.id)}"${mine.has(g.id) ? " checked" : ""}><span>${esc(g.name)}</span></label>`).join("")}</div>` : ""}
+    <form id="gnew" class="gnew" autocomplete="off"><input id="gnew-name" maxlength="60" placeholder="${G.list.length ? "New group…" : "Create your first group…"}" aria-label="New group name"><button type="submit">Add &amp; assign</button></form>
+
     <div class="pgrid">
       <div>
         <h3>Citation</h3>
@@ -243,63 +308,62 @@ function renderPanel(r, visible) {
     <h3>Links</h3>
     ${lines.length ? `<div class="plist">${lines.join("")}</div>` :
       `<p class="muted">No links recorded for this entry.</p>`}
-    <p class="legend">${Object.values(REL).map(x => `<span><i style="background:${x.c}"></i>${x.fwd}</span>`).join("")}</p>`;
+    <p class="legend">${Object.values(REL).map(x => `<span><i style="background:${x.c}"></i>${x.fwd}</span>`).join("")}</p>
+    ${me.local ? `<button type="button" class="danger" data-del>Delete this entry</button>` : ""}
+  </div>`;
 }
 
-function drawLinks(r) {
-  const tr = tl.getBoundingClientRect();
-  linksSvg.setAttribute("width", tl.scrollWidth);
-  linksSvg.setAttribute("height", tl.offsetHeight);
-  const pt = id => {
-    const it = tl.querySelector(`.item[data-id="${CSS.escape(id)}"]`);
-    if (!it) return null;
-    const card = it.querySelector(".card").getBoundingClientRect();
-    const dot = it.querySelector(".year").getBoundingClientRect();
-    const above = card.bottom <= dot.top;
-    return { x: card.left + card.width / 2 - tr.left, y: (above ? card.bottom : card.top) - tr.top,
-      axis: dot.top + dot.height / 2 - tr.top };
-  };
-  const a0 = pt(selected);
-  if (!a0) return;
-  const edges = [...r.out.map(x => ({ from: selected, to: x.w.id, type: x.type })),
-    ...r.inc.map(x => ({ from: x.w.id, to: selected, type: x.type }))];
-  let defs = "", paths = "";
-  Object.entries(REL).forEach(([k, v]) => {
-    defs += `<marker id="ah-${k}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${v.c}"/></marker>`;
-  });
-  edges.forEach((e, i) => {
-    const a = pt(e.from), b = pt(e.to);
-    if (!a || !b) return;
-    const lane = a.axis + (((i % 5) - 2) * 4);
-    paths += `<path d="M${a.x} ${a.y} L${a.x} ${lane} L${b.x} ${lane} L${b.x} ${b.y}" fill="none" stroke="${REL[e.type].c}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#ah-${e.type})" opacity=".9"/>`;
-  });
-  linksSvg.innerHTML = `<defs>${defs}</defs>${paths}`;
+function afterGroupChange() {
+  saveG(); renderGroups();
+  if (activeGroup) { dirty = true; refreshPanel(); } else render();
 }
 
 tl.addEventListener("click", e => {
-  const d = e.target.closest(".del");
-  if (d) {
+  const it = e.target.closest(".vi");
+  if (it) select(it.dataset.id);
+});
+panel.addEventListener("close", () => {
+  selected = null;
+  tl.querySelectorAll(".sel").forEach(n => n.classList.remove("sel"));
+  if (dirty) { dirty = false; render(); }
+});
+panel.addEventListener("click", e => {
+  if (e.target === panel) { panel.close(); return; }       // click on the backdrop
+  const act = e.target.closest("[data-act]");
+  if (act && selected) { const w = byId(selected); copyText(act.dataset.act === "bib" ? bibtex(w) : citation(w), act); return; }
+  if (e.target.closest(".pc")) { panel.close(); return; }
+  if (e.target.closest("[data-del]") && selected) {
     if (!confirm("Delete this entry?")) return;
-    local = local.filter(x => x.id !== d.dataset.id);
-    if (selected === d.dataset.id) selected = null;
-    save(); renderFilters(); render(true); updateCount();
+    const id = selected;
+    local = local.filter(x => x.id !== id);
+    delete G.assign[id];
+    save(); saveG();
+    dirty = true; panel.close();
+    renderFilters(); updateCount();
     return;
   }
-  if (e.target.closest("a")) return;
-  const it = e.target.closest(".item");
-  if (it && !scrollerMoved) select(it.dataset.id);
-});
-tl.addEventListener("keydown", e => {
-  if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("card")) {
-    e.preventDefault(); select(e.target.closest(".item").dataset.id);
-  }
+  const g = e.target.closest("[data-go]");
+  if (!g) return;
+  const id = g.dataset.go;
+  if (!tl.querySelector(`.vi[data-id="${CSS.escape(id)}"]`)) { // voce nascosta dai filtri
+    active = null; activeTheory = ""; activeAuthor = ""; activeStatus = ""; activeGroup = ""; statusSel.value = ""; search.value = "";
+    selected = id; renderFilters(); render();
+  } else { selected = id; applySelection(); }
+  centerOn(id);
 });
 panel.addEventListener("change", e => {
-  if (e.target.id === "p-note" && selected) { render(true); return; }
+  if (e.target.dataset.grp && selected) {
+    const cur = new Set(G.assign[selected] || []);
+    e.target.checked ? cur.add(e.target.dataset.grp) : cur.delete(e.target.dataset.grp);
+    if (cur.size) G.assign[selected] = [...cur]; else delete G.assign[selected];
+    afterGroupChange();
+    return;
+  }
+  if (e.target.id === "p-note" && selected) { render(); return; }
   if (e.target.id !== "p-status" || !selected) return;
   personal[selected] = { ...(personal[selected] || {}), status: e.target.value };
   if (!personal[selected].status && !personal[selected].note) delete personal[selected];
-  savePersonal(); render(true);
+  savePersonal(); render();
 });
 panel.addEventListener("input", e => {
   if (e.target.id !== "p-note" || !selected) return;
@@ -307,72 +371,38 @@ panel.addEventListener("input", e => {
   if (!personal[selected].status && !personal[selected].note) delete personal[selected];
   savePersonal();
 });
-panel.addEventListener("click", e => {
-  const act = e.target.closest("[data-act]");
-  if (act && selected) { const w = byId(selected); copyText(act.dataset.act === "bib" ? bibtex(w) : citation(w), act); return; }
-  if (e.target.closest(".pc")) { selected = null; applySelection(); return; }
-  const g = e.target.closest("[data-go]");
-  if (!g) return;
-  const id = g.dataset.go;
-  if (!tl.querySelector(`.item[data-id="${CSS.escape(id)}"]`)) { // voce nascosta dai filtri
-    active = null; activeTheory = ""; activeAuthor = ""; activeStatus = ""; statusSel.value = ""; search.value = "";
-    renderFilters(); render(true);
-  }
-  selected = id; applySelection(); centerOn(id);
+panel.addEventListener("submit", e => {
+  if (e.target.id !== "gnew") return;
+  e.preventDefault();
+  const name = $("gnew-name").value.trim().slice(0, 60);
+  if (!name || !selected) return;
+  let g = G.list.find(x => x.name.toLowerCase() === name.toLowerCase());
+  if (!g) { g = { id: "g" + Date.now().toString(36), name, ci: G.list.length % 7 }; G.list.push(g); }
+  G.assign[selected] = [...new Set([...(G.assign[selected] || []), g.id])];
+  afterGroupChange();
 });
-document.addEventListener("keydown", e => { if (e.key === "Escape" && selected) { selected = null; applySelection(); } });
-window.addEventListener("resize", () => { if (selected) applySelection(); updateViewport(); });
+// group manager (Data panel)
+$("groupMgr").addEventListener("change", e => {
+  const g = G.list.find(x => x.id === e.target.dataset.gren), v = e.target.value.trim().slice(0, 60);
+  if (!g || !v) { renderGroups(); return; }
+  g.name = v; saveG(); renderGroups(); render();
+});
+$("groupMgr").addEventListener("click", e => {
+  const b = e.target.closest("[data-gdel]");
+  if (!b) return;
+  const g = G.list.find(x => x.id === b.dataset.gdel);
+  if (!g || !confirm(`Delete the group “${g.name}”? The works themselves stay on the timeline.`)) return;
+  G.list = G.list.filter(x => x.id !== g.id);
+  Object.keys(G.assign).forEach(k => { G.assign[k] = G.assign[k].filter(x => x !== g.id); if (!G.assign[k].length) delete G.assign[k]; });
+  if (activeGroup === g.id) activeGroup = "";
+  saveG(); renderGroups(); render();
+});
 
-// ---------- minimappa proporzionale ----------
-// scala non lineare: antichità e prima modernità compresse, 1900–oggi in scala lineare
-const Y0 = -400, Y1 = new Date().getFullYear() + 1;
-const pos = y => {
-  if (y < 1700) return 0.12 * (y - Y0) / (1700 - Y0);
-  if (y < 1900) return 0.12 + 0.10 * (y - 1700) / 200;
-  return 0.22 + 0.78 * (y - 1900) / (Y1 - 1900);
-};
-const unpos = p => {
-  if (p < 0.12) return Y0 + (p / 0.12) * (1700 - Y0);
-  if (p < 0.22) return 1700 + ((p - 0.12) / 0.10) * 200;
-  return 1900 + ((p - 0.22) / 0.78) * (Y1 - 1900);
-};
-function renderMini(list) {
-  const shown = new Set(list.map(w => w.id));
-  const ticks = [[-335, "4th c. BCE"], [1725, "1725"], [1900, "1900"], [1950, "1950"], [2000, "2000"]];
-  mini.innerHTML = `<div class="mrail"></div>` +
-    ticks.map(([y, t]) => `<span class="mtick" style="left:${pos(y) * 100}%">${t}</span>`).join("") +
-    all().map(w => `<i class="md${shown.has(w.id) ? "" : " off"}" data-id="${esc(w.id)}" data-year="${w.year}" title="${esc(short(w))}" style="left:${pos(w.year) * 100}%;background:${color(w.tags[0])}"></i>`).join("") +
-    `<div class="mview" id="mview"></div>`;
-  updateViewport();
-}
-function updateViewport() {
-  const v = $("mview");
-  if (!v) return;
-  const sr = scroller.getBoundingClientRect();
-  const vis = [...tl.querySelectorAll(".item")].filter(i => {
-    const r = i.getBoundingClientRect();
-    return r.right > sr.left + 20 && r.left < sr.right - 20;
-  }).map(i => +byId(i.dataset.id).year);
-  if (!vis.length) { v.style.display = "none"; return; }
-  v.style.display = "";
-  const a = pos(Math.min(...vis)), b = pos(Math.max(...vis));
-  v.style.left = `calc(${a * 100}% - 8px)`;
-  v.style.width = `calc(${(b - a) * 100}% + 16px)`;
-}
-function jumpMini(clientX) {
-  const r = mini.getBoundingClientRect();
-  const y = unpos(Math.min(1, Math.max(0, (clientX - r.left) / r.width)));
-  const items = [...tl.querySelectorAll(".item")];
-  if (!items.length) return;
-  let best = items[0], d = Infinity;
-  items.forEach(i => { const dd = Math.abs(byId(i.dataset.id).year - y); if (dd < d) { d = dd; best = i; } });
-  scroller.scrollTo({ left: best.offsetLeft - 40, behavior: "auto" });
-}
-let miniDown = false;
-mini.addEventListener("pointerdown", e => { miniDown = true; mini.setPointerCapture(e.pointerId); jumpMini(e.clientX); });
-mini.addEventListener("pointermove", e => { if (miniDown) jumpMini(e.clientX); });
-mini.addEventListener("pointerup", () => { miniDown = false; });
-scroller.addEventListener("scroll", updateViewport, { passive: true });
+let rt;
+window.addEventListener("resize", () => {
+  clearTimeout(rt);
+  rt = setTimeout(() => { if (tl.clientWidth && tl.clientWidth !== lastW) render(); }, 120);
+});
 
 // ---------- controlli ----------
 filters.addEventListener("click", e => {
@@ -385,8 +415,9 @@ search.addEventListener("input", () => render());
 theorySel.addEventListener("change", () => { activeTheory = theorySel.value; render(); });
 authorSel.addEventListener("change", () => { activeAuthor = authorSel.value; render(); });
 statusSel.addEventListener("change", () => { activeStatus = statusSel.value; render(); });
+groupSel.addEventListener("change", () => { activeGroup = groupSel.value; render(); });
 resetBtn.addEventListener("click", () => {
-  active = null; activeTheory = ""; activeAuthor = ""; activeStatus = ""; statusSel.value = ""; search.value = "";
+  active = null; activeTheory = ""; activeAuthor = ""; activeStatus = ""; activeGroup = ""; statusSel.value = ""; search.value = "";
   renderFilters(); render();
 });
 
@@ -416,7 +447,7 @@ form.addEventListener("submit", e => {
   });
   save();
   form.reset(); newArea.hidden = true;
-  renderFilters(); render(true); updateCount();
+  renderFilters(); render(); updateCount();
   $("addPanel").open = false;
 });
 
@@ -446,7 +477,7 @@ $("bibAll").addEventListener("click", () => {
   $("bibCount").textContent = `${list.length} entries exported`;
 });
 $("backup").addEventListener("click", () => {
-  download("metaphor-theory-backup.json", JSON.stringify({ v: 1, local, personal }, null, 1), "application/json");
+  download("metaphor-theory-backup.json", JSON.stringify({ v: 2, local, personal, groups: G }, null, 1), "application/json");
 });
 const cleanEntry = x => {
   if (!x || typeof x !== "object" || typeof x.title !== "string" || !Number.isFinite(+x.year) || !Array.isArray(x.tags)) return null;
@@ -472,7 +503,24 @@ $("restore").addEventListener("change", async e => {
       const e = { status: STATUS[v.status] ? v.status : "", note: typeof v.note === "string" ? v.note.slice(0, 5000) : "" };
       if (e.status || e.note) personal[k] = e;
     });
-    save(); savePersonal(); renderFilters(); render(true); updateCount();
+    if (d.groups && Array.isArray(d.groups.list)) {
+      const map = {};
+      d.groups.list.forEach(g => {
+        if (!g || typeof g.name !== "string" || !g.name.trim()) return;
+        const name = g.name.trim().slice(0, 60);
+        let x = G.list.find(y => y.name.toLowerCase() === name.toLowerCase());
+        if (!x) { x = { id: "g" + Date.now().toString(36) + G.list.length, name, ci: G.list.length % 7 }; G.list.push(x); }
+        map[g.id] = x.id;
+      });
+      Object.entries(d.groups.assign || {}).forEach(([wid, gs]) => {
+        if (!Array.isArray(gs)) return;
+        const cur = new Set(G.assign[wid] || []);
+        gs.forEach(gid => { if (map[gid]) cur.add(map[gid]); });
+        if (cur.size) G.assign[wid] = [...cur];
+      });
+      saveG();
+    }
+    save(); savePersonal(); renderFilters(); render(); updateCount();
     alert(`Imported ${n} new entries and your personal notes.`);
   } catch { alert("Invalid file."); }
 });
@@ -490,30 +538,6 @@ $("propose").addEventListener("click", () => {
   const url = "https://github.com/simo-mazzoli/metaphor-theory/issues/new?title=" +
     encodeURIComponent("New entry: " + entry.title.slice(0, 80)) + "&body=" + encodeURIComponent(body);
   window.open(url, "_blank", "noopener");
-});
-
-// ---------- navigazione ----------
-const step = () => Math.min(640, scroller.clientWidth * 0.8);
-$("prev").onclick = () => scroller.scrollBy({ left: -step(), behavior: "smooth" });
-$("next").onclick = () => scroller.scrollBy({ left: step(), behavior: "smooth" });
-scroller.addEventListener("keydown", e => {
-  if (e.target !== scroller) return;
-  if (e.key === "ArrowRight") scroller.scrollBy({ left: 200, behavior: "smooth" });
-  if (e.key === "ArrowLeft") scroller.scrollBy({ left: -200, behavior: "smooth" });
-});
-let down = false, startX = 0, startL = 0, scrollerMoved = false;
-scroller.addEventListener("pointerdown", e => {
-  if (e.pointerType !== "mouse" || e.target.closest("a,button")) return;
-  down = true; scrollerMoved = false; startX = e.clientX; startL = scroller.scrollLeft;
-});
-window.addEventListener("pointermove", e => {
-  if (!down) return;
-  if (Math.abs(e.clientX - startX) > 4) scrollerMoved = true;
-  if (scrollerMoved) { scroller.classList.add("drag"); scroller.scrollLeft = startL - (e.clientX - startX); }
-});
-window.addEventListener("pointerup", () => {
-  down = false; scroller.classList.remove("drag");
-  setTimeout(() => { scrollerMoved = false; }, 0);
 });
 
 renderFilters();

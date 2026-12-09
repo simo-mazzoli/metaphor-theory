@@ -16,7 +16,7 @@
 
   /* dot on the Filters button while any filter is active */
   function sync() {
-    var on = ["theorySel", "authorSel", "statusSel", "search"].some(function (i) {
+    var on = ["theorySel", "authorSel", "groupSel", "statusSel", "search"].some(function (i) {
       return document.getElementById(i).value;
     });
     var chip = document.querySelector("#filters .chip.on");
@@ -27,3 +27,12 @@
   controls.addEventListener("change", sync);
   controls.addEventListener("click", function () { setTimeout(sync); });
 })();
+
+/* spotlight that follows the pointer on cards */
+document.addEventListener("pointermove", function (e) {
+  var c = e.target.closest && e.target.closest(".card");
+  if (!c) return;
+  var r = c.getBoundingClientRect();
+  c.style.setProperty("--mx", (e.clientX - r.left) + "px");
+  c.style.setProperty("--my", (e.clientY - r.top) + "px");
+});

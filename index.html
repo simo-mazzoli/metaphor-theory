@@ -3,25 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%A6%80%3C/text%3E%3C/svg%3E">
   <title>Metaphor Theory · Timeline</title>
   <meta name="color-scheme" content="light dark">
   <script>try{var t=localStorage.getItem("theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter:wght@400..700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Serif:ital@0;1&family=Inter:wght@400..700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="bg" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 0"/></filter></svg>
+  
   <div class="grain" aria-hidden="true"></div>
   <header class="hero">
-    <p class="eyebrow">Metaphor Theory</p>
-    <h1>Theory of metaphor</h1>
+    <p class="eyebrow"><span class="crab" aria-hidden="true">🦀</span> Metaphor Theory</p>
+    <h1>Theory of <em>metaphor</em></h1>
     <p class="lead">A timeline of the works that shaped the study of metaphor, and a tree of the claims they support and contest.</p>
   </header>
 
   <nav class="tabs" role="tablist" aria-label="View">
+    <a class="logo" href="./" aria-label="Metaphor Theory, home" title="Metaphor Theory"><span aria-hidden="true">🦀</span></a>
     <button id="tab-timeline" class="on" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18"/><circle cx="7" cy="12" r="2" fill="currentColor"/><circle cx="17" cy="12" r="2" fill="currentColor"/></svg> Timeline</button>
     <button id="tab-tree" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 12h4c3 0 3-7 6-7M11 12c3 0 3 7 6 7"/></svg> Theory tree</button>
   <span class="tspace"></span>
@@ -51,6 +53,7 @@
     <div class="selects">
       <select id="theorySel" aria-label="Filter by theory"></select>
       <select id="authorSel" aria-label="Filter by author"></select>
+      <select id="groupSel" aria-label="Filter by group"></select>
       <select id="statusSel" aria-label="Filter by reading status">
         <option value="">All statuses</option>
         <option value="da-leggere">To read</option>
@@ -58,10 +61,6 @@
         <option value="letto">Read</option>
       </select>
       <button id="reset" type="button" class="reset" hidden>Clear filters</button>
-    </div>
-    <div class="nav">
-      <button id="prev" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-      <button id="next" aria-label="Forward"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
     </div>
   </div>
 
@@ -92,7 +91,9 @@
   </details>
 
   <details id="dataPanel" class="add">
-    <summary>Data: BibTeX, backup and restore</summary>
+    <summary>Groups and data: BibTeX, backup and restore</summary>
+    <h3 class="dh">Your groups</h3>
+    <div id="groupMgr" class="gmgr"></div>
     <div class="datarow">
       <button id="bibAll" type="button">Export BibTeX (filtered entries)</button>
       <span id="bibCount" class="muted"></span>
@@ -102,16 +103,10 @@
     <p class="muted">To use your notes and entries on another device: download the backup here and restore it there. Nothing is sent to a server.</p>
   </details>
 
-  <div class="minimap-wrap">
-    <div id="minimap" class="minimap" aria-label="Proportional time minimap"></div>
-    <p class="minimap-note">Minimap on a time scale (compressed before 1900) · click or drag to jump</p>
-  </div>
-
-  <div id="scroller" class="scroller" tabindex="0" aria-label="Scrollable timeline">
-    <ol id="timeline" class="timeline"><svg id="links" class="links" aria-hidden="true"></svg></ol>
-  </div>
-  <section id="panel" class="panel" hidden aria-live="polite"></section>
-  <p class="hint">Drag, use the arrows, the buttons or Shift + wheel to scroll · click a card to see its links with other works.</p>
+  <main id="scroller" class="vtl-wrap" aria-label="Timeline">
+    <ol id="timeline" class="vtl"><svg id="links" class="links" aria-hidden="true"></svg></ol>
+  </main>
+  <dialog id="panel" class="panel" aria-label="Work details"></dialog>
   <p id="empty" class="empty" hidden>No work matches the search.</p>
 
   <footer><p>Work in progress · bibliographic data verified on Crossref wherever a link is present · propositions, stances, arguments and evidence notes are an interpretive reading to be checked against the sources</p></footer>
